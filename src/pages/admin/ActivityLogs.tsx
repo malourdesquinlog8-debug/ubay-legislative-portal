@@ -75,7 +75,7 @@ export default function ActivityLogs() {
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
+    <div className="p-8 max-w-[1170px]xl mx-auto">
       <div className="mb-8">
         <h1 className="text-3xl font-serif font-bold text-slate-900">Activity Logs</h1>
         <p className="text-slate-500">Track administrative actions and system changes.</p>
@@ -148,7 +148,7 @@ export default function ActivityLogs() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-start text-sm text-slate-600 max-w-xs truncate" title={log.details}>
+                      <div className="flex items-start text-sm text-slate-600 max-w-[1170px]s truncate" title={log.details}>
                         <Info className="w-3 h-3 mr-1 mt-1 flex-shrink-0" />
                         {log.details || '-'}
                       </div>

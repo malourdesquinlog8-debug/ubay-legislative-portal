@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Facebook, Youtube, Mail, Phone } from 'lucide-react';
+import { Menu, X, Youtube, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
 import AIChatbot from '../components/AIChatbot';
@@ -19,39 +19,41 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     { name: 'Contact', path: '/contact' },
   ];
 
+  const wrap = { maxWidth: 1170, marginLeft: 'auto', marginRight: 'auto' };
+
   return (
-    
     <div className="min-h-screen flex flex-col font-sans">
       <div className="bg-lgu-blue-900 text-white py-2 px-4 text-sm">
-        <div className="max-w-[1720px] mx-auto flex justify-between items-center">
+        <div style={wrap} className="flex justify-between items-center">
           <div className="flex items-center space-x-4">
             <span className="flex items-center"><Phone className="w-3 h-3 mr-1" /></span>
             <span className="flex items-center"><Mail className="w-3 h-3 mr-1" /> sanggunianbayanubay@gmail.com</span>
           </div>
           <div className="flex items-center space-x-3">
-            <a href="" target="_blank" rel="noopener noreferrer" className="hover:text-lgu-gold-500"><Facebook className="w-4 h-4" /></a>
+            <a href="" target="_blank" rel="noopener noreferrer" className="hover:text-lgu-gold-500 text-xs font-bold">f</a>
             <a href="" target="_blank" className="hover:text-lgu-gold-500"><Youtube className="w-4 h-4" /></a>
             <Link to="/login" className="text-xs bg-lgu-blue-800 px-3 py-1 rounded-full hover:bg-lgu-gold-500 hover:text-lgu-blue-900">Admin Login</Link>
           </div>
         </div>
       </div>
 
-       <header className="bg-white shadow-md sticky top-0 z-50">
-        <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-24">
-            <div className="flex items-center">
-              <img src={settings.logo_url} alt="SB Logo" className="w-20 h-20 md:w-[80px] md:h-[80px] rounded-full mr-4 shadow-md object-cover" />
-              <div>
-              <h1 className="text-[28px] md:text-[34px] font-serif font-bold text-lgu-blue-900 leading-tight">Sangguniang Bayan</h1>
-              <p className="text-[15px] md:text-base text-slate-500 uppercase tracking-[0.2em]">Municipality of UBAY</p>
+      <header className="bg-white shadow-md sticky top-0 z-50">
+        <div style={wrap} className="px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center gap-4" style={{ height: 88 }}>
+            <div className="flex items-center shrink-0 min-w-0">
+              <img src={settings.logo_url} alt="SB Logo" className="rounded-full mr-3 shadow-md object-cover shrink-0" style={{ width: 68, height: 68 }} />
+              <div className="min-w-0 leading-none">
+                <h1 className="font-serif font-bold text-lgu-blue-900 leading-tight whitespace-nowrap" style={{ fontSize: 30 }}>Sangguniang Bayan</h1>
+                <p className="text-slate-500 uppercase mt-1 whitespace-nowrap" style={{ fontSize: 12, letterSpacing: '0.2em' }}>Municipality of UBAY</p>
               </div>
             </div>
-            <nav className="hidden md:flex items-center space-x-1">
+            <nav className="hidden md:flex items-center space-x-1 shrink-0">
               {navItems.map((item) => {
                 const isActive = location.pathname === item.path;
                 return (
                   <Link key={item.name} to={item.path}
-                    className={clsx("relative px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ease-out transform hover:scale-110 hover:-translate-y-0.5", isActive ? "bg-lgu-blue-900 text-white shadow-lg scale-105 font-bold" : "text-slate-600 hover:bg-lgu-blue-900/50 hover:text-white hover:shadow-md")}>
+                    style={{ fontSize: 13 }}
+                    className={clsx("relative px-3 py-2 rounded-full font-medium transition-all duration-300 ease-out transform hover:scale-105", isActive ? "bg-lgu-blue-900 text-white shadow-lg font-bold" : "text-slate-600 hover:bg-lgu-blue-900/50 hover:text-white hover:shadow-md")}>
                     {item.name}
                   </Link>
                 );
@@ -80,18 +82,18 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         )}
       </header>
 
-      <main className="flex-grow bg-transparent">{children}</main>
+      <main className="flex-grow">{children}</main>
       <AIChatbot />
-      
-                  <footer className="bg-[#0f172a] text-white mt-10">
-        <div className="max-w- mx-auto px-4 md:px-8 py-10 md:py-8">
+
+      <footer className="text-white mt-10" style={{ backgroundColor: '#0f172a' }}>
+        <div style={wrap} className="px-4 sm:px-6 lg:px-8 py-10 md:py-8">
           <div className="flex items-start gap-4 md:gap-6">
             <img src="/republika.png" alt="Republika" className="w-14 h-14 md:w-20 md:h-20 object-contain flex-shrink-0 mt-1" />
             <div className="text-left">
-              <h2 className="font-bold text-left text- md:text-base tracking-[0.2em] uppercase mb-6 block" style={{ color: '#ffffff' }}>
+              <h2 className="font-bold text-left text-sm md:text-base uppercase mb-6 block" style={{ color: '#ffffff', letterSpacing: '0.2em' }}>
                 Government Links
               </h2>
-              <div className="grid grid-cols-2 gap-8 text- md:text-xs text-gray-300 max-w-2xl text-left">
+              <div className="grid grid-cols-2 gap-8 text-sm md:text-xs text-gray-300 text-left">
                 <div>
                   <ul className="space-y-2.5">
                     <li><a href="https://www.president.gov.ph" target="_blank" rel="noopener noreferrer" className="hover:text-white hover:underline">Office of the President</a></li>
@@ -113,7 +115,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
         <div className="border-t border-white/10">
-          <div className="max-w- mx-auto px-4 py-3 text-center text- md:text-base text-gray-400">
+          <div style={wrap} className="px-4 sm:px-6 lg:px-8 py-3 text-center text-sm md:text-base text-gray-400">
             © 2026 Sangguniang Bayan of Ubay. All rights reserved.
           </div>
         </div>

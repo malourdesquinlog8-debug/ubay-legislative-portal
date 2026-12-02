@@ -40,9 +40,9 @@ const upload = multer({
 const db = new Database('lgu_portal.db');
 
 // ===== CREATE ALL TABLES =====
-db.exec(`DROP TABLE IF EXISTS legislations`);
+
 db.exec(`
-  CREATE TABLE legislations (
+  CREATE TABLE IF NOT EXISTS legislations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT,
     type TEXT,

@@ -49,7 +49,7 @@ if (!error) {
    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
  <div className="text-center mb-8">
   <h1 className="text-3xl md:text-4xl font-serif font-bold text-slate-900 text-center">Contact Us</h1>
-  <p className="text-slate-600 mt-3 max-w-2xl mx-auto text-center leading-relaxed">Have questions or suggestions? We'd love to hear from you. Reach out to the Sangguniang Bayan Secretariat.</p>
+  <p className="text-slate-600 mt-3 max-w-[1170px]xl mx-auto text-center leading-relaxed">Have questions or suggestions? We'd love to hear from you. Reach out to the Sangguniang Bayan Secretariat.</p>
 </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         {/* Contact Information */}

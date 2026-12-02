@@ -118,7 +118,7 @@ export default function AdminSessions() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="max-w-[1170px]xl mx-auto px-4 py-8">
       <div className="flex flex-wrap justify-between items-end gap-3">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2"><Calendar className="w-8 h-8 text-yellow-500" /> Session Calendar — Admin</h1>

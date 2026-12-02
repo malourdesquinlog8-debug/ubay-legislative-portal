@@ -60,7 +60,7 @@ export default function HomeSessions() {
   }).slice(0, 4);
 
   return (
-    <section className="max-w-7xl mx-auto px-4 py-10">
+    <section className="max-w-[1170px]xl mx-auto px-4 py-10">
       <div className="grid md:grid-cols-2 gap-5">
         {/* LEFT - NEXT SESSION */}
         <div className="bg-[#0a1628] text-white rounded-2xl p-6 relative overflow-hidden">

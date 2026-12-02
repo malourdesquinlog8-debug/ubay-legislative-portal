@@ -34,7 +34,7 @@ export default function Members() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
         <div className="text-center">
           <h1 className="text-3xl md:text-4xl font-serif font-bold text-slate-900 text-center">Sangguniang Bayan Members</h1>
-          <p className="text-slate-600 mt-3 max-w-2xl mx-auto text-center">Meet the dedicated public servants working to craft legislation for the betterment of Ubay.</p>
+          <p className="text-slate-600 mt-3 max-w-[1170px]xl mx-auto text-center">Meet the dedicated public servants working to craft legislation for the betterment of Ubay.</p>
         </div>
 
         {members.length === 0 ? (
