@@ -1,6 +1,30 @@
 import { useState } from 'react';
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import PageBanner from '../components/PageBanner';
+
+const CREAM = '#fefce8';
+const NAVY = '#0f172a';
+const GOLD = '#facc15';
+
+const FAQS = [
+  {
+    q: 'How can I request a copy of an ordinance or resolution?',
+    a: 'Go to the Legislation page, find the ordinance or resolution you need, then click View / Request Copy. You can also visit the SB Office during office hours.',
+  },
+  {
+    q: 'Where can I view the schedule of sessions?',
+    a: 'All regular and special sessions are listed on the Session Calendar page with date, time, and venue.',
+  },
+  {
+    q: 'Can I attend a Sangguniang Bayan session?',
+    a: 'Yes. Regular sessions are open to the public. Please arrive before the session starts and follow session rules.',
+  },
+  {
+    q: 'How do I propose an ordinance or raise a concern?',
+    a: 'Send us a message using the form on this page, or visit the SB Office. Your concern will be routed to the proper committee.',
+  },
+];
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -12,6 +36,7 @@ export default function Contact() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,24 +45,20 @@ export default function Contact() {
 
     try {
       const { error } = await supabase.from('contact_messages').insert({
-  name: formData.full_name,
-  email: formData.email,
-  message: formData.subject ? formData.subject + ' - ' + formData.message : formData.message,
-  status: 'Unread'
-});
-if (error) throw error;
-if (!error) {
-  
-        setIsSubmitted(true);
-        setFormData({
-          full_name: '',
-          email: '',
-          subject: '',
-          message: ''
-        });
-      } else {
-        setError('Failed to send message. Please try again later.');
-      }
+        name: formData.full_name,
+        email: formData.email,
+        message: formData.subject ? formData.subject + ' - ' + formData.message : formData.message,
+        status: 'Unread'
+      });
+      if (error) throw error;
+
+      setIsSubmitted(true);
+      setFormData({
+        full_name: '',
+        email: '',
+        subject: '',
+        message: ''
+      });
     } catch {
       setError('An error occurred. Please check your connection.');
     } finally {
@@ -46,164 +67,195 @@ if (!error) {
   };
 
   return (
-   <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
- <div className="text-center mb-8">
-  <h1 className="text-3xl md:text-4xl font-serif font-bold text-slate-900 text-center">Contact Us</h1>
-  <p className="text-slate-600 mt-3 max-w-[1170px]xl mx-auto text-center leading-relaxed">Have questions or suggestions? We'd love to hear from you. Reach out to the Sangguniang Bayan Secretariat.</p>
-</div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        {/* Contact Information */}
-        <div className="space-y-8">
-          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-            <h2 className="text-2xl font-serif font-bold text-lgu-blue-900 mb-6">Get in Touch</h2>
-            
-            <div className="space-y-6">
-              <div className="flex items-start">
-                <div className="bg-lgu-blue-50 p-3 rounded-lg mr-4 text-lgu-blue-900">
-                  <MapPin className="w-6 h-6" />
+    <div style={{ minHeight: '100vh', background: CREAM }}>
+      <PageBanner
+        crumb="Contact"
+        title="Contact Us"
+        description="Get in touch with the Sangguniang Bayan of Ubay for inquiries, requests, and concerns."
+      />
+
+      <div style={{ maxWidth: 1170, margin: '0 auto', padding: '24px 24px 40px' }}>
+        <h2 style={{ fontSize: 28, fontWeight: 800, color: NAVY, margin: '8px 0 4px' }}>Get in Touch</h2>
+        <p style={{ fontSize: 14, color: '#57534e', margin: 0 }}>
+          We are here to assist you with your inquiries, requests, and concerns about local legislation and SB services.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 20, marginTop: 20 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ background: NAVY, borderRadius: 12, padding: 28, color: '#fff', display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>Office of the Sangguniang Bayan</h3>
+                <p style={{ fontSize: 13, lineHeight: 1.6, color: '#cbd5e1', marginTop: 8 }}>
+                  2nd Floor Legislative Building<br />Ubay Municipal Hall, Ubay, Bohol
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><MapPin className="w-5 h-5" /></span>
+                  <div>
+                    <p style={{ fontSize: 12, fontWeight: 800, margin: 0, color: GOLD }}>Address</p>
+                    <p style={{ fontSize: 13, margin: '4px 0 0', lineHeight: 1.5 }}>COME AND VISIT US AT<br />2ND FLOOR LEGISLATIVE BUILDING<br />UBAY MUNICIPAL HALL<br />UBAY, BOHOL</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider mb-1">Office Address</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    COME AND VISIT US AT<br />
-                    2ND FLOOR LEGISLATIVE BUILDING<br />
-                    UBAY MUNICIPAL HALL<br />
-                    UBAY, BOHOL
-                  </p>
+
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Phone className="w-5 h-5" /></span>
+                  <div>
+                    <p style={{ fontSize: 12, fontWeight: 800, margin: 0, color: GOLD }}>Phone</p>
+                    <p style={{ fontSize: 13, margin: '4px 0 0' }}>(038) 000-0000</p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Mail className="w-5 h-5" /></span>
+                  <div>
+                    <p style={{ fontSize: 12, fontWeight: 800, margin: 0, color: GOLD }}>Email</p>
+                    <p style={{ fontSize: 13, margin: '4px 0 0' }}>sanggunianbayanubay@gmail.com</p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Clock className="w-5 h-5" /></span>
+                  <div>
+                    <p style={{ fontSize: 12, fontWeight: 800, margin: 0, color: GOLD }}>Office Hours</p>
+                    <p style={{ fontSize: 13, margin: '4px 0 0', lineHeight: 1.5 }}>Monday - Friday: 8:00 AM - 5:00 PM<br />Saturday - Sunday: Closed</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-start">
-                <div className="bg-lgu-blue-50 p-3 rounded-lg mr-4 text-lgu-blue-900">
-                  <Phone className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider mb-1"></h3>
-                  <p className="text-slate-600"></p>
+              <div style={{ marginTop: 'auto', paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.15)' }}>
+                <p style={{ fontSize: 12, fontWeight: 800, color: GOLD, margin: 0 }}>Follow Us</p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <a href="#" style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', textDecoration: 'none', fontWeight: 800 }}>f</a>
+                  <a href="#" style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', textDecoration: 'none', fontSize: 12 }}>▶</a>
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-start">
-                <div className="bg-lgu-blue-50 p-3 rounded-lg mr-4 text-lgu-blue-900">
-                  <Mail className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider mb-1">Email Address</h3>
-                  <p className="text-slate-600">sanggunianbayanubay@gmail.com</p>
-                </div>
+            <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden' }}>
+              <div style={{ height: 260, background: '#e7e5e4' }}>
+                <iframe
+                  src="https://maps.google.com/maps?q=Sangguniang+Bayan+Session+Hall,+Ubay+Municipal+Hall,+Poblacion,+Ubay,+Bohol&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                  width="100%"
+                  height="100%"
+                  style={{ border: 0 }}
+                  allowFullScreen={true}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  title="UBAY Municipal Hall Map"
+                ></iframe>
               </div>
-
-              <div className="flex items-start">
-                <div className="bg-lgu-blue-50 p-3 rounded-lg mr-4 text-lgu-blue-900">
-                  <Clock className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider mb-1">Office Hours</h3>
-                  <p className="text-slate-600">Monday - Friday: 8:00 AM - 5:00 PM</p>
-                </div>
+              <div style={{ padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <p style={{ fontSize: 13, color: '#57534e', margin: 0 }}>Municipal Hall, Ubay — Poblacion, Ubay, Bohol 6315</p>
+                <a href="https://www.google.com/maps/search/?api=1&query=Municipal+Hall+Ubay+Bohol" target="_blank" rel="noreferrer" style={{ background: NAVY, color: '#fff', padding: '8px 16px', borderRadius: 999, fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
+                  Open in Maps ↗
+                </a>
               </div>
             </div>
           </div>
 
-          {/* Embedded Map */}
-          <div className="bg-slate-200 rounded-2xl h-80 flex items-center justify-center overflow-hidden relative border border-slate-200 shadow-sm">
-            <iframe 
-              src="https://maps.google.com/maps?q=Sangguniang+Bayan+Session+Hall,+Ubay+Municipal+Hall,+Poblacion,+Ubay,+Bohol&t=&z=16&ie=UTF8&iwloc=&output=embed"
-              width="100%" 
-              height="100%" 
-              style={{ border: 0 }} 
-              allowFullScreen={true} 
-              loading="lazy" 
-              referrerPolicy="no-referrer-when-downgrade"
-              title="UBAY Municipal Hall Map"
-              className="w-full h-full"
-            ></iframe>
+          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', padding: 28, height: 'fit-content' }}>
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>Send a Message</h3>
+            <p style={{ fontSize: 13, color: '#57534e', marginTop: 6 }}>Fill out the form below and we will get back to you as soon as possible.</p>
+
+            {isSubmitted ? (
+              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 32, borderRadius: 12, textAlign: 'center', marginTop: 18 }}>
+                <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                <h3 style={{ fontSize: 20, fontWeight: 800, color: '#166534', margin: 0 }}>Message Sent!</h3>
+                <p style={{ color: '#15803d', marginTop: 8 }}>Thank you for reaching out. We will get back to you as soon as possible.</p>
+                <button
+                  onClick={() => setIsSubmitted(false)}
+                  style={{ marginTop: 16, background: 'none', border: 'none', color: NAVY, fontWeight: 800, cursor: 'pointer', textDecoration: 'underline' }}
+                >
+                  Send another message
+                </button>
+              </div>
+            ) : (
+              <form style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 18 }} onSubmit={handleSubmit}>
+                {error && (
+                  <div style={{ background: '#fef2f2', color: '#dc2626', padding: 12, borderRadius: 8, fontSize: 13 }}>
+                    {error}
+                  </div>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Full Name *</label>
+                    <input
+                      type="text"
+                      placeholder="Juan Dela Cruz"
+                      value={formData.full_name}
+                      onChange={e => setFormData({ ...formData, full_name: e.target.value })}
+                      required
+                      style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 8, border: '1px solid #e7e5e4', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Email Address *</label>
+                    <input
+                      type="email"
+                      placeholder="juan@example.com"
+                      value={formData.email}
+                      onChange={e => setFormData({ ...formData, email: e.target.value })}
+                      required
+                      style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 8, border: '1px solid #e7e5e4', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Subject *</label>
+                  <input
+                    type="text"
+                    placeholder="Inquiry about Ordinance No. 123"
+                    value={formData.subject}
+                    onChange={e => setFormData({ ...formData, subject: e.target.value })}
+                    required
+                    style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 8, border: '1px solid #e7e5e4', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Message *</label>
+                  <textarea
+                    rows={6}
+                    placeholder="How can we help you?"
+                    value={formData.message}
+                    onChange={e => setFormData({ ...formData, message: e.target.value })}
+                    required
+                    style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 8, border: '1px solid #e7e5e4', fontSize: 14, outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
+                  ></textarea>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{ width: '100%', background: NAVY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 16px', fontSize: 14, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: isSubmitting ? 0.6 : 1 }}
+                >
+                  {isSubmitting ? 'Sending...' : <><Send className="w-5 h-5" /> Send Message</>}
+                </button>
+              </form>
+            )}
           </div>
         </div>
 
-        {/* Contact Form */}
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-          <h2 className="text-2xl font-serif font-bold text-lgu-blue-900 mb-6">Send us a Message</h2>
-          
-          {isSubmitted ? (
-            <div className="bg-green-50 border border-green-100 p-8 rounded-xl text-center">
-              <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-              <h3 className="text-xl font-bold text-green-900 mb-2">Message Sent!</h3>
-              <p className="text-green-700 mb-6">Thank you for reaching out. We will get back to you as soon as possible.</p>
-              <button 
-                onClick={() => setIsSubmitted(false)}
-                className="text-lgu-blue-900 font-bold hover:underline"
-              >
-                Send another message
-              </button>
-            </div>
-          ) : (
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              {error && (
-                <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4">
-                  {error}
-                </div>
-              )}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Full Name</label>
-                  <input 
-                    type="text" 
-                    className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-lgu-blue-900" 
-                    placeholder="Juan Dela Cruz"
-                    value={formData.full_name}
-                    onChange={e => setFormData({...formData, full_name: e.target.value})}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Email Address</label>
-                  <input 
-                    type="email" 
-                    className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-lgu-blue-900" 
-                    placeholder="juan@example.com"
-                    value={formData.email}
-                    onChange={e => setFormData({...formData, email: e.target.value})}
-                    required
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Subject</label>
-                <input 
-                  type="text" 
-                  className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-lgu-blue-900" 
-                  placeholder="Inquiry about Ordinance No. 123"
-                  value={formData.subject}
-                  onChange={e => setFormData({...formData, subject: e.target.value})}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Message</label>
-                <textarea 
-                  rows={6} 
-                  className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-lgu-blue-900 resize-none" 
-                  placeholder="How can we help you?"
-                  value={formData.message}
-                  onChange={e => setFormData({...formData, message: e.target.value})}
-                  required
-                ></textarea>
-              </div>
-              <button 
-                type="submit" 
-                disabled={isSubmitting}
-                className="w-full bg-lgu-blue-900 text-white font-bold py-3 rounded-lg hover:bg-lgu-blue-800 transition-colors flex items-center justify-center disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                ) : (
-                  <Send className="w-5 h-5 mr-2" />
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: '32px 0 4px' }}>Frequently Asked Questions</h2>
+        <p style={{ fontSize: 13, color: '#57534e', margin: 0 }}>Find answers to common questions about SB services and processes.</p>
+
+        <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {FAQS.map((f, i) => {
+            const open = openFaq === i
+            return (
+              <div key={i} style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden' }}>
+                <button onClick={() => setOpenFaq(open ? null : i)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', background: '#fff', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{f.q}</span>
+                  <span style={{ fontSize: 14, color: NAVY }}>{open ? '▼' : '▶'}</span>
+                </button>
+                {open && (
+                  <div style={{ padding: '0 20px 16px', fontSize: 13, lineHeight: 1.7, color: '#57534e' }}>
+                    {f.a}
+                  </div>
                 )}
-                {isSubmitting ? 'Sending...' : 'Send Message'}
-              </button>
-            </form>
-          )}
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>

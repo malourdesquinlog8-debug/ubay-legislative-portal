@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import PageBanner from '../components/PageBanner'
+
+const CREAM = '#fefce8'
+const NAVY = '#0f172a'
+const GOLD = '#facc15'
 
 type Member = {
   id: string
@@ -14,63 +19,139 @@ type Member = {
 export default function Members() {
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState('All')
+  const [search, setSearch] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchMembers() {
-      const { data, error } = await supabase.from('sb_members').select('*').order('display_order', { ascending: true })
+      const { data } = await supabase.from('sb_members').select('*').order('display_order', { ascending: true })
       if (data) setMembers(data)
       setLoading(false)
     }
     fetchMembers()
   }, [])
 
-  if (loading) return <div className="min-h-screen bg-transparent flex items-center justify-center"><p>Loading SB Members...</p></div>
-
   const presiding = members.find((m) => m.display_order === 1)
   const sbMembers = members.filter((m) => m.display_order !== 1)
 
-  return (
-    <div className="min-h-screen bg-transparent">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
-        <div className="text-center">
-          <h1 className="text-3xl md:text-4xl font-serif font-bold text-slate-900 text-center">Sangguniang Bayan Members</h1>
-          <p className="text-slate-600 mt-3 max-w-[1170px]xl mx-auto text-center">Meet the dedicated public servants working to craft legislation for the betterment of Ubay.</p>
-        </div>
+  const filtered = sbMembers.filter((m) => {
+    const pos = (m.position || '').toLowerCase()
+    const matchFilter =
+      filter === 'All' ||
+      (filter === 'Regular' && !pos.includes('ex-officio') && !pos.includes('ex officio')) ||
+      (filter === 'Ex-Officio' && (pos.includes('ex-officio') || pos.includes('ex officio')))
+    const matchSearch = (m.name || '').toLowerCase().includes(search.toLowerCase())
+    return matchFilter && matchSearch
+  })
 
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><p>Loading SB Members...</p></div>
+
+  return (
+    <div style={{ minHeight: '100vh', background: CREAM }}>
+      <style>{`
+        @media (max-width: 900px) {
+          .members-grid { grid-template-columns: 1fr 1fr !important; }
+          .presiding-grid { grid-template-columns: 1fr !important; }
+          .filter-row { flex-wrap: wrap !important; }
+        }
+        @media (max-width: 520px) {
+          .members-grid { grid-template-columns: 1fr !important; }
+        }
+        .member-card { transition: transform 200ms cubic-bezier(0.4,0,0.2,1), box-shadow 200ms; }
+        .member-card:hover { transform: scale(1.03); box-shadow: 0 12px 30px rgba(0,0,0,0.12); }
+      `}</style>
+
+      <PageBanner
+        crumb="SB Members"
+        title="SB Members"
+        description="Meet the dedicated officials serving the Municipality of Ubay."
+      />
+
+      <div style={{ maxWidth: 1170, margin: '0 auto', padding: '24px 24px 40px' }}>
         {members.length === 0 ? (
-          <div className="mt-6 bg-white/90 backdrop-blur-sm rounded-xl p-12 text-center border shadow-sm"><p>No members available.</p></div>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 40, textAlign: 'center', border: '1px solid #e7e5e4' }}><p>No members available.</p></div>
         ) : (
           <>
-            {/* PRESIDING OFFICER - USA RA, CENTER SA IBABAW */}
             {presiding && (
-              <div className="mt-6 flex justify-center">
-                <div className="w-full max-w-[320px] bg-white/90 backdrop-blur-sm rounded-xl shadow-sm border-2 border-blue-600 p-5 text-center hover:scale-[1.03] hover:shadow-xl transition-all duration-300">
-                  <span className="inline-block text-[10px] font-bold tracking-[0.15em] text-white bg-blue-700 px-2.5 py-1 rounded-full mb-3">PRESIDING OFFICER</span>
-                  <div className="w-24 h-24 mx-auto bg-gradient-to-b from-slate-100 to-slate-200 rounded-full overflow-hidden mb-3 border-2 border-white shadow-sm flex items-center justify-center">
-                    {presiding.photo_url ? <img src={presiding.photo_url} alt={presiding.name} className="w-full h-full object-cover object-top" /> : <span className="font-bold text-2xl text-slate-300">{(presiding.name || '?').charAt(0).toUpperCase()}</span>}
-                  </div>
-                  <h3 className="font-bold text-slate-900 leading-tight text-[15px]">{presiding.name}</h3>
-                  <p className="text-sm text-blue-700 font-medium mt-1">{presiding.position}</p>
-                  {presiding.committee && <p className="text-xs text-gray-600 mt-1">{presiding.committee}</p>}
-                  <p className="text-xs text-gray-400 mt-1">{presiding.term}</p>
+              <div className="presiding-grid" style={{ display: 'grid', gridTemplateColumns: '340px 1fr', background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden', marginBottom: 28 }}>
+                <div style={{ background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+                  {presiding.photo_url ? (
+                    <img src={presiding.photo_url} alt={presiding.name} style={{ width: '100%', maxWidth: 300, height: 360, objectFit: 'contain', background: '#fff', borderRadius: 8 }} />
+                  ) : (
+                    <div style={{ width: '100%', height: 360, background: '#f5f5f4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 60 }}>👤</div>
+                  )}
+                </div>
+                <div style={{ padding: '32px 28px' }}>
+                  <span style={{ background: GOLD, color: NAVY, fontSize: 11, fontWeight: 800, padding: '6px 12px', borderRadius: 999 }}>PRESIDING OFFICER</span>
+                  <h2 style={{ fontSize: 30, fontWeight: 800, color: NAVY, margin: '14px 0 4px' }}>{presiding.name}</h2>
+                  <p style={{ fontSize: 14, fontWeight: 700, color: '#57534e', margin: 0 }}>{presiding.position || 'Vice Mayor'}</p>
+                  {presiding.committee && presiding.committee !== 'EMPTY' && (
+                    <p style={{ fontSize: 13, color: NAVY, marginTop: 12 }}><b>Committee:</b> {presiding.committee}</p>
+                  )}
+                  <button
+                    onClick={() => setOpenId(openId === presiding.id ? null : presiding.id)}
+                    style={{ marginTop: 16, background: NAVY, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 20px', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    {openId === presiding.id ? 'Hide Details ▲' : 'View Details ▼'}
+                  </button>
+                  {openId === presiding.id && (
+                    <div style={{ marginTop: 16, background: '#fefce8', border: '1px solid #e7e5e4', borderRadius: 8, padding: 16, fontSize: 13, lineHeight: 1.7, color: '#44403c' }}>
+                      <p style={{ margin: '4px 0' }}><b>Term:</b> {presiding.term || '-'}</p>
+                      <p style={{ margin: '4px 0' }}><b>Committee:</b> {presiding.committee || '-'}</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* SB MEMBERS - FLEX + JUSTIFY-CENTER, para ang last row nga 2 ka buok, CENTER gyud, dili left! */}
-            <div className="mt-6 flex flex-wrap justify-center gap-5">
-              {sbMembers.map((m) => (
-                <div key={m.id} className="w-full sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)] max-w-[320px] bg-white/90 backdrop-blur-sm rounded-xl shadow-sm border p-5 text-center hover:scale-[1.03] hover:shadow-xl transition-all duration-300">
-                  <div className="w-24 h-24 mx-auto bg-gradient-to-b from-slate-100 to-slate-200 rounded-full overflow-hidden mb-3 border-2 border-white shadow-sm flex items-center justify-center">
-                    {m.photo_url ? <img src={m.photo_url} alt={m.name} className="w-full h-full object-cover object-top" /> : <span className="font-bold text-2xl text-slate-300">{(m.name || '?').charAt(0).toUpperCase()}</span>}
+            <div className="filter-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'nowrap', marginBottom: 20 }}>
+              {['All', 'Regular', 'Ex-Officio'].map(f => (
+                <button key={f} onClick={() => setFilter(f)} style={{ padding: '8px 18px', borderRadius: 999, border: '1px solid #e7e5e4', background: filter === f ? NAVY : '#fff', color: filter === f ? '#fff' : NAVY, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  {f}
+                </button>
+              ))}
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search members..."
+                style={{ marginLeft: 'auto', minWidth: 200, padding: '9px 14px', borderRadius: 999, border: '1px solid #e7e5e4', fontSize: 13, outline: 'none' }}
+              />
+            </div>
+
+            <div className="members-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16 }}>
+              {filtered.map((m) => (
+                <div key={m.id} className="member-card" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden' }}>
+                  <div style={{ background: '#fff', height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                    {m.photo_url ? (
+                      <img src={m.photo_url} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff' }} />
+                    ) : (
+                      <span style={{ fontSize: 60 }}>👤</span>
+                    )}
                   </div>
-                  <h3 className="font-bold text-slate-900 leading-tight text-[15px]">{m.name}</h3>
-                  <p className="text-sm text-blue-700 font-medium mt-1">{m.position}</p>
-                  {m.committee && <p className="text-xs text-gray-600 mt-1">{m.committee}</p>}
-                  <p className="text-xs text-gray-400 mt-1">{m.term}</p>
+                  <div style={{ padding: '16px 14px', textAlign: 'center' }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 800, color: NAVY, margin: 0, lineHeight: 1.3 }}>{m.name}</h3>
+                    <p style={{ fontSize: 12, color: '#57534e', margin: '6px 0 0' }}>{m.position || 'SB Member'}</p>
+                    <button
+                      onClick={() => setOpenId(openId === m.id ? null : m.id)}
+                      style={{ marginTop: 12, background: NAVY, color: '#fff', border: 'none', borderRadius: 999, padding: '8px 16px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      {openId === m.id ? 'Hide Details ▲' : 'View Details ▼'}
+                    </button>
+                    {openId === m.id && (
+                      <div style={{ marginTop: 12, background: '#fefce8', border: '1px solid #e7e5e4', borderRadius: 8, padding: 12, fontSize: 12, lineHeight: 1.6, color: '#44403c', textAlign: 'left' }}>
+                        {m.committee && m.committee !== 'EMPTY' && <p style={{ margin: '4px 0' }}><b>Chair:</b> {m.committee}</p>}
+                        <p style={{ margin: '4px 0' }}><b>Term:</b> {m.term || '-'}</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
+
+            {filtered.length === 0 && (
+              <p style={{ textAlign: 'center', padding: 30, color: '#78716c' }}>No members found.</p>
+            )}
           </>
         )}
       </div>

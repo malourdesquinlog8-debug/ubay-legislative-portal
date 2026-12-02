@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, FileText, User, Filter, Eye, X, ZoomIn, ZoomOut, RotateCw, Shield, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import PageBanner from '../components/PageBanner';
 
 export default function Ordinances() {
   const [legislations, setLegislations] = useState<any[]>([]);
@@ -23,7 +24,7 @@ export default function Ordinances() {
   const [filterYear, setFilterYear] = useState('All');
 
   useEffect(() => { fetchLegislations(); }, []);
-  
+
   useEffect(() => {
     if (!showPdfViewer) return;
     const blockContextMenu = (e: MouseEvent) => { e.preventDefault(); return false; };
@@ -56,20 +57,16 @@ export default function Ordinances() {
   const getYear = (item: any) => item?.year_series || (item?.date_approved ? new Date(item.date_approved).getFullYear().toString() : '');
 
   // FIX: NORMALIZE AUTHOR - PARA DILI MAG-BALIK-BALIK
-  // "Hon. Daniel R. Delima" ug "Hon. Daniel R. Delima, II" -> usa ra!
-  // "Hon. Galicano E. Alup" ug "Hon. Galicano E. Atup" -> usa ra!
-  // "Hon. Glaiza Mae Atuel- Revilla" ug "Hon. Glaiza Mae S. Atuel" -> usa ra!
   const normalizeAuthor = (name: string) => {
     if (!name) return '';
     let n = name.toLowerCase().trim();
-    n = n.replace(/^hon\.?\s+/i, ''); // tangtangon ang "Hon."
-    n = n.replace(/,/g, ' '); // "," -> space
-    n = n.replace(/\b(ii|iii|iv|jr\.?|sr\.?|ii\.?|iii\.?)\b/g, ''); // tangtangon ang II, Jr, III
-    n = n.replace(/-/g, ' '); // "Atuel- Revilla" -> "Atuel Revilla"
-    n = n.replace(/\./g, ' '); // tangtangon ang "."
-    n = n.replace(/\b[a-z]\b/g, ''); // tangtangon ang middle initial nga "R", "S", "E"
+    n = n.replace(/^hon\.?\s+/i, '');
+    n = n.replace(/,/g, ' ');
+    n = n.replace(/\b(ii|iii|iv|jr\.?|sr\.?|ii\.?|iii\.?)\b/g, '');
+    n = n.replace(/-/g, ' ');
+    n = n.replace(/\./g, ' ');
+    n = n.replace(/\b[a-z]\b/g, '');
     n = n.replace(/\s+/g, ' ').trim();
-    // FIX TYPO: Alup = Atup (same nga tao)
     n = n.replace(/\balup\b/g, 'atup');
     return n;
   };
@@ -82,8 +79,6 @@ export default function Ordinances() {
       if (!raw) return;
       const key = normalizeAuthor(raw);
       if (!key) return;
-      // Ang display kay ang pinaka-kompleto / pinaka-taas nga version
-      // Pananglitan: "Hon. Daniel R. Delima, II" ang ipakita, dili ang "Hon. Daniel R. Delima" lang
       const existing = map.get(key);
       if (!existing) {
         map.set(key, { display: raw, count: 1 });
@@ -106,7 +101,6 @@ export default function Ordinances() {
   const filtered = legislations.filter(item => {
     const m = (item.title || '').toLowerCase().includes(searchTerm.toLowerCase()) || (item.ordinance_no || '').toLowerCase().includes(searchTerm.toLowerCase());
     const typeOk = filterType === 'All' || item.legislation_type === filterType || item.type === filterType;
-    // FIX: Compare gamit ang normalized author, para maapil tanan variation
     const authorOk = filterAuthor === 'All' || normalizeAuthor(item.author || '') === normalizeAuthor(filterAuthor);
     const yearOk = filterYear === 'All' || getYear(item) === filterYear;
     return m && typeOk && authorOk && yearOk;
@@ -156,7 +150,7 @@ export default function Ordinances() {
     if (!requestForm.name || !requestForm.email || !requestForm.purpose) { alert('Fill Name, Email, Purpose!'); return; }
     setSubmitting(true);
     const { error } = await supabase.from('copy_requests').insert({
-      legislation_id: selectedOrdinance?.id, 
+      legislation_id: selectedOrdinance?.id,
       legislation_number: selectedOrdinance?.ordinance_no,
       legislation_title: selectedOrdinance?.title,
       requester_name: requestForm.name, requester_email: requestForm.email, requester_phone: requestForm.phone, purpose: requestForm.purpose, status: 'Pending'
@@ -167,8 +161,14 @@ export default function Ordinances() {
   };
 
   return (
-    <div className="min-h-screen bg-transparent py-6 overflow-visible">
-            {/* MOBILE: DISABLE HOVER - PARA DILI MAG-LAG ANG SCROLL */}
+    <div className="min-h-screen bg-transparent overflow-visible">
+      <PageBanner
+        crumb="Legislation"
+        title="Legislation"
+        description="Browse and search the ordinances and resolutions enacted by the Sangguniang Bayan of Ubay."
+      />
+
+      <div className="py-6">
       <style>{`
         @media (hover: none) {
           .group:hover { transform: none !important; box-shadow: none !important; translate: none !important; }
@@ -177,10 +177,7 @@ export default function Ordinances() {
         }
       `}</style>
       <div className="max-w-[95%] mx-auto px-2 md:px-4">
-        <div className="mb-6 max-w-5xl mx-auto">
-          <h1 className="text-3xl md:text-4xl font-serif font-bold text-slate-900">Ordinances & Resolutions</h1>
-  <p className="text-slate-600 mt-2">Search and download municipal legislative documents.</p>
-        </div>
+        {/* WALAY NA DUPLICATE TITLE DIRI - DIRETSO FILTER BOX */}
 
         <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow-sm border p-3 mb-5 max-w-5xl mx-auto">
           <div className="flex flex-col md:flex-row gap-2">
@@ -257,7 +254,7 @@ export default function Ordinances() {
               </div>
             ) :
             paginatedLegislations.map((item) => (
-              <div key={item.id} className="group !transform-gpu bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-4 shadow-sm transition-all duration-300 ease-out will-change-transform hover:!scale-[1.02] hover:!-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.15)] hover:border-slate-900/20 cursor-pointer overflow-visible">
+              <div key={item.id} className="group !transform-gpu bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-4 shadow-sm transition-all duration-150 ease-out will-change-transform hover:!scale-[1.02] hover:!-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.15)] hover:border-slate-900/20 cursor-pointer overflow-visible">
                 <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-3">
                   <div className="flex-1 min-w-0 order-2 md:order-1">
                     {item.ordinance_no && (
@@ -322,6 +319,7 @@ export default function Ordinances() {
           <div className="text-xs text-slate-400 text-center">© Sangguniang Bayan of Ubay - Legislative Portal</div>
         </div>
       </div>
+      </div>
 
       {showPdfViewer && selectedPdf && (
         <div className="fixed inset-0 z-[9999] bg-[#020617] flex flex-col select-none" onContextMenu={(e) => e.preventDefault()}>
@@ -343,15 +341,15 @@ export default function Ordinances() {
           </div>
 
           <div className="flex-1 overflow-auto bg-[#0f172a] flex justify-center items-start p-0 md:p-4" onContextMenu={(e) => e.preventDefault()}>
-            <div className="bg-white shadow-2xl w-full md:w- md:rounded-sm flex-shrink-0 origin-top transition-transform duration-200 relative" style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center', minHeight: '85vh' }} onContextMenu={e => e.preventDefault()}>
-              {/* FIX V2: Balik gview kay ang sandbox + direct PDF gi-block sa Chrome. Overlay nag-tabon sa tibuok top bar sa gview diin naa ang arrow. */}
-              <iframe 
+            <div className="bg-white shadow-2xl w-full flex-shrink-0 origin-top transition-transform duration-200 relative" style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center', minHeight: '85vh' }} onContextMenu={e => e.preventDefault()}>
+              <iframe
                 src={`https://docs.google.com/gview?url=${encodeURIComponent(selectedPdf)}&embedded=true`}
-                className="w-full border-0 block md:rounded-sm" 
-                style={{ height: '85vh', minHeight: '600px' }} 
+                className="w-full border-0 block"
+                style={{ height: '85vh', minHeight: '600px' }}
                 title="Protected PDF Viewer"
               />
-              <div className="absolute top-0 left-0 right-0 h-[64px] bg-[#0f172a] z-20 pointer-events-auto" onContextMenu={(e) => e.preventDefault()} />
+              {/* TOP COVER - STYLE LANG, DILI BRACKET CLASS PARA DILI MA-STRIP */}
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 64, background: '#0f172a', zIndex: 20, pointerEvents: 'auto' }} onContextMenu={(e) => e.preventDefault()} />
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.04] rotate-[-30deg]">
                 <span className="text-4xl md:text-6xl font-bold whitespace-nowrap">SB UBAY - PROTECTED</span>
               </div>

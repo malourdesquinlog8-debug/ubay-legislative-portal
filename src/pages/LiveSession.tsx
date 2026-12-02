@@ -1,137 +1,242 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Calendar as CalendarIcon, MapPin, Clock } from 'lucide-react';
+import PageBanner from '../components/PageBanner';
 
-// English version - same layout as screenshot, same /api/sessions source as Admin
-const TYPE_COLORS: Record<string, string> = {
-  'Regular Session': 'bg-blue-100 text-blue-800',
-  'Committee Hearing': 'bg-amber-100 text-amber-800',
-  'Meeting': 'bg-emerald-100 text-emerald-800',
-  'Special Session': 'bg-purple-100 text-purple-800',
-  'Public Hearing': 'bg-rose-100 text-rose-800',
-};
-const DOT_COLORS: Record<string, string> = {
-  'Regular Session': 'bg-blue-600',
-  'Committee Hearing': 'bg-amber-600',
-  'Meeting': 'bg-emerald-600',
-  'Special Session': 'bg-purple-600',
-  'Public Hearing': 'bg-rose-600',
+const CREAM = '#fefce8';
+const NAVY = '#0f172a';
+const GOLD = '#facc15';
+
+type Session = {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  time: string; // "9:00 AM"
+  location: string;
+  type: string;
+  committee?: string;
+  status?: string;
+  agenda?: string[];
+  video_url?: string;
 };
 
-function parseDate(d: any): Date | null {
-  if (!d) return null;
-  const s = String(d).trim();
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) {
-    const tm = s.match(/T(\d{2}):(\d{2})/);
-    if (tm) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(tm[1]), Number(tm[2]));
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 9, 0);
-  }
-  const date = new Date(s);
-  return isNaN(date.getTime()) ? null : date;
+const TYPE_COLOR: Record<string, string> = {
+  'Regular Session': '#facc15',
+  'Committee Hearing': '#14b8a6',
+  'Meeting': '#22c55e',
+  'Public Hearing': '#8b5cf6',
+  'Special Session': '#e11d48',
+};
+
+// Admin nag-save og "2026-12-02T09:00:00" — kuhaa lang ang date part para dili ma-shift
+function parseDate(s: string) {
+  if (!s) return new Date();
+  const [y, m, d] = s.slice(0, 10).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
 }
-function keyOf(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-export default function Sessions() {
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [current, setCurrent] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
-  const [selected, setSelected] = useState<Date>(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); });
+function formatTimeFromISO(iso: string) {
+  // "2026-12-02T09:00:00" -> "9:00 AM"
+  const t = iso.slice(11, 16); // "09:00"
+  if (!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  return `${hh}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
+export default function SessionCalendar() {
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewDate, setViewDate] = useState(() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); });
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  });
+  const [showAgenda, setShowAgenda] = useState(true);
 
   useEffect(() => {
-    fetch('/api/sessions').then(r => r.json()).then(d => { if (Array.isArray(d)) setSessions(d); }).catch(() => {});
+    (async () => {
+      setLoading(true);
+      try {
+        // SAME SOURCE SA ADMIN: /api/sessions — dili Supabase
+        const res = await fetch('/api/sessions');
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : [];
+        const mapped: Session[] = rows.map((r: any) => {
+          const iso = r.session_date || '';
+          const rawDesc: string = r.description || r.agenda || '';
+          return {
+            id: String(r.id),
+            title: (r.title || '').trim() || r.type || 'Session',
+            date: iso.slice(0, 10),
+            time: formatTimeFromISO(iso),
+            location: r.location || 'Session Hall, Municipal Hall of Ubay',
+            type: r.type || 'Regular Session',
+            committee: r.committee || '',
+            status: r.status || 'Scheduled',
+            agenda: rawDesc ? rawDesc.split('\n').map((x: string) => x.trim()).filter(Boolean) : [],
+            video_url: r.video_url || '',
+          };
+        });
+        setSessions(mapped);
+      } catch { setSessions([]); }
+      setLoading(false);
+    })();
   }, []);
 
-  const byDay = useMemo(() => {
-    const map: Record<string, any[]> = {};
-    sessions.forEach((s) => { const d = parseDate(s.session_date); if (!d) return; const k = keyOf(d); (map[k] ||= []).push(s); });
-    return map;
-  }, [sessions]);
+  const selectedSessions = useMemo(() => sessions.filter(s => s.date === selectedDate), [sessions, selectedDate]);
+  const selected = selectedSessions[0];
 
-  const year = current.getFullYear(), month = current.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < firstDay; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
+  const todayStr = useMemo(() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  }, []);
 
-  const today = new Date(); const todayKey = keyOf(today);
-  const selectedKey = keyOf(selected);
-  const selectedSessions = byDay[selectedKey] || [];
+  const upcoming = useMemo(() => {
+    return [...sessions]
+      .filter(s => s.date >= todayStr && (s.status || '').toLowerCase() !== 'ended')
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [sessions, todayStr]);
 
-  const prev = () => setCurrent(new Date(year, month - 1, 1));
-  const next = () => setCurrent(new Date(year, month + 1, 1));
+  const cells = useMemo(() => {
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const arr: (string | null)[] = [];
+    for (let i = 0; i < firstDay; i++) arr.push(null);
+    for (let d = 1; d <= daysInMonth; d++) arr.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+    return arr;
+  }, [viewDate]);
+
+  const monthLabel = viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const selectedLabel = parseDate(selectedDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+  const goMonth = (dir: number) => setViewDate(v => new Date(v.getFullYear(), v.getMonth() + dir, 1));
+  const goToday = () => {
+    const t = new Date();
+    setViewDate(new Date(t.getFullYear(), t.getMonth(), 1));
+    setSelectedDate(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+  };
+
+  const isPast = (s: Session) => (s.status || '').toLowerCase() === 'ended' || s.date < todayStr;
+  const isLive = (s: Session) => (s.status || '').toLowerCase() === 'live';
 
   return (
-    <div className="bg-[#fefce8] min-h-screen pb-16">
-      <div className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8">
-        <div className="flex items-center gap-2">
-          <CalendarIcon className="w-7 h-7 text-yellow-500" />
-          <h1 className="text-3xl font-serif font-bold text-slate-900">Session Calendar</h1>
-        </div>
-        <p className="text-slate-500 mt-2">See when the Regular Session, Committee Hearing, Meeting, and Public Hearing of the Sangguniang Bayan are scheduled.</p>
+    <div style={{ background: CREAM, minHeight: '100vh' }}>
+      <PageBanner crumb="Session Calendar" title="Session Calendar" description="View the schedule of regular sessions, committee hearings, and public hearings of the Sangguniang Bayan of Ubay." />
 
-        <div className="flex flex-wrap gap-2 mt-5">
-          {Object.keys(TYPE_COLORS).map(t => (
-            <span key={t} className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${TYPE_COLORS[t]}`}>● {t}</span>
-          ))}
-        </div>
+      <div className="session-layout" style={{ maxWidth: 1170, margin: '0 auto', padding: '28px 24px 40px', display: 'grid', gridTemplateColumns: '1fr 360px', gap: 20, alignItems: 'start' }}>
+        <style>{`@media (max-width: 900px) { .session-layout { grid-template-columns: 1fr !important; } }`}</style>
 
-        <div className="grid md:grid-cols-[1fr_340px] gap-6 mt-6 items-start">
-          {/* CALENDAR */}
-          <div className="bg-white border border-slate-300 rounded-lg p-4">
-            <div className="flex justify-between items-center mb-4">
-              <button onClick={prev} className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-bold hover:bg-slate-50">&lt; Prev</button>
-              <h2 className="text-lg font-serif font-bold">{current.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2>
-              <button onClick={next} className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-bold hover:bg-slate-50">Next &gt;</button>
+        {/* LEFT — CALENDAR */}
+        <div style={{ background: '#fff', borderRadius: 16, overflow: 'hidden', border: '1px solid #e7e5e4', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ background: NAVY, color: '#fff', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, margin: 0 }}>{monthLabel}</h2>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <button onClick={() => goMonth(-1)} style={{ width: 28, height: 28, borderRadius: 999, background: GOLD, color: NAVY, border: 'none', fontWeight: 900, cursor: 'pointer' }}>‹</button>
+              <button onClick={goToday} style={{ background: GOLD, color: NAVY, border: 'none', padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Today</button>
+              <button onClick={() => goMonth(1)} style={{ width: 28, height: 28, borderRadius: 999, background: GOLD, color: NAVY, border: 'none', fontWeight: 900, cursor: 'pointer' }}>›</button>
             </div>
-            <div className="grid grid-cols-7 text-center text-xs text-slate-400 font-medium mb-2">
-              {['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d => <div key={d}>{d}</div>)}
-            </div>
-            <div className="grid grid-cols-7 gap-2">
-              {cells.map((d, i) => {
-                if (!d) return <div key={i} />;
-                const k = keyOf(d);
-                const daySessions = byDay[k] || [];
-                const isToday = k === todayKey;
-                const isSelected = k === selectedKey;
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid #f5f5f4', background: '#fafaf9' }}>
+            {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(d => (
+              <div key={d} style={{ padding: '10px 8px', textAlign: 'center', fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#78716c' }}>{d}</div>
+            ))}
+          </div>
+
+          {loading ? <p style={{ padding: 24, textAlign: 'center', color: '#78716c' }}>Loading sessions...</p> : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
+              {cells.map((dateStr, i) => {
+                if (!dateStr) return <div key={'empty-' + i} style={{ minHeight: 92, borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4' }} />;
+                const daySessions = sessions.filter(s => s.date === dateStr);
+                const dayNum = parseDate(dateStr).getDate();
+                const isSelected = dateStr === selectedDate;
                 return (
-                  <button key={i} onClick={() => setSelected(d)}
-                    className={`min-h-[56px] text-left p-1.5 rounded-md border text-sm font-bold ${isSelected ? 'bg-slate-900 text-white border-slate-900' : isToday ? 'border-yellow-400 border-2' : 'border-slate-400 hover:bg-slate-50'}`}>
-                    {d.getDate()}
-                    <div className="flex gap-1 mt-1 flex-wrap">
-                      {daySessions.slice(0, 3).map((s, idx) => (
-                        <span key={idx} className={`w-2 h-2 rounded-full ${DOT_COLORS[s.type] || 'bg-slate-400'}`} title={s.title} />
+                  <button key={dateStr} onClick={() => setSelectedDate(dateStr)} style={{ minHeight: 92, padding: '8px 6px', textAlign: 'left', background: isSelected ? '#fef9c3' : '#fff', border: 'none', borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4', cursor: 'pointer', verticalAlign: 'top' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center' }}>
+                      <span style={{ width: 26, height: 26, borderRadius: 999, background: isSelected ? NAVY : 'transparent', color: isSelected ? '#fff' : NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800 }}>{dayNum}</span>
+                    </div>
+                    <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {daySessions.slice(0, 2).map(s => (
+                        <span key={s.id} style={{ background: TYPE_COLOR[s.type] || NAVY, color: s.type === 'Regular Session' ? NAVY : '#fff', fontSize: 10, fontWeight: 700, padding: '3px 6px', borderRadius: 999, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', textAlign: 'center' }}>
+                          {s.type === 'Regular Session' ? (s.title || 'Regular Session') : s.type}
+                        </span>
                       ))}
                     </div>
                   </button>
                 );
               })}
             </div>
-            <p className="text-xs text-slate-400 mt-4">Click a day to see the sessions for that day. The yellow border is today.</p>
+          )}
+
+          <div style={{ padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+            {Object.entries(TYPE_COLOR).map(([label, color]) => (
+              <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#57534e' }}>
+                <span style={{ width: 10, height: 10, borderRadius: 2, background: color, display: 'inline-block' }} /> {label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* RIGHT — SELECTED DAY + UPCOMING */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #e7e5e4', padding: 20 }}>
+            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: '#78716c', margin: 0 }}>Selected Day</p>
+            <p style={{ fontSize: 13, color: '#57534e', margin: '4px 0 16px' }}>{selectedLabel}</p>
+            {selected ? (
+              <div style={{ borderTop: '1px solid #f5f5f4', paddingTop: 14 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, background: '#f5f5f4', padding: '4px 10px', borderRadius: 999 }}>{selected.type}</span>
+                  {isLive(selected) && <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: '#e11d48', padding: '4px 10px', borderRadius: 999 }}>● LIVE</span>}
+                  {isPast(selected) && <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: NAVY, padding: '4px 10px', borderRadius: 999 }}>Ended</span>}
+                  {selected.committee && selected.committee !== '— Walay Committee / Regular Session —' && <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, background: GOLD, padding: '4px 10px', borderRadius: 999 }}>{selected.committee}</span>}
+                </div>
+                <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '10px 0 6px' }}>{selected.title}</h3>
+                <p style={{ fontSize: 13, color: '#57534e', margin: '0 0 12px' }}>🕐 {selected.time}</p>
+                <p style={{ fontSize: 13, color: '#57534e', margin: '0 0 12px', display: 'flex', alignItems: 'flex-start', gap: 4 }}>📍 <span>{selected.location}</span></p>
+                {showAgenda && selected.agenda && selected.agenda.length > 0 && (
+                  <ul style={{ margin: '0 0 14px', paddingLeft: 18, fontSize: 13, color: '#44403c', lineHeight: 1.6 }}>
+                    {selected.agenda.map((a, idx) => <li key={idx}>{a}</li>)}
+                  </ul>
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button onClick={() => setShowAgenda(v => !v)} style={{ background: NAVY, color: '#fff', border: 'none', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>{showAgenda ? 'Hide Agenda' : 'Show Agenda'}</button>
+                  {selected.video_url ? (
+                    <a href={selected.video_url} target="_blank" rel="noreferrer" style={{ background: '#e11d48', color: '#fff', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, textAlign: 'center', textDecoration: 'none', display: 'block' }}>▶ Watch Session</a>
+                  ) : (
+                    <button onClick={() => alert('Added to calendar: ' + selected.title)} style={{ background: '#fff', color: NAVY, border: '1px solid #e7e5e4', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>Add to Calendar</button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: '#78716c', borderTop: '1px solid #f5f5f4', paddingTop: 14 }}>No session on this day.</p>
+            )}
           </div>
 
-          {/* DETAIL */}
-          <div className="bg-white border border-slate-300 rounded-lg p-5">
-            <h3 className="font-serif font-bold text-lg">{selected.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} ({selected.toLocaleDateString('en-US', { weekday: 'long' })})</h3>
-            {selectedSessions.length === 0 ? (
-              <>
-                <p className="text-slate-500 text-sm mt-3">No session on this day.</p>
-                <p className="text-slate-400 text-xs mt-4 flex items-start gap-1"><MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Sangguniang Bayan Session Hall, Ubay, Bohol</p>
-              </>
-            ) : (
-              <div className="space-y-4 mt-3">
-                {selectedSessions.map((s: any) => {
-                  const d = parseDate(s.session_date);
+          <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #e7e5e4', padding: 20 }}>
+            <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '0 0 14px' }}>Upcoming Sessions</h3>
+            {upcoming.length === 0 ? <p style={{ fontSize: 13, color: '#78716c' }}>No upcoming sessions.</p> : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {upcoming.map(s => {
+                  const d = parseDate(s.date);
                   return (
-                    <div key={s.id} className="border-b border-slate-100 pb-3 last:border-0">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${TYPE_COLORS[s.type] || 'bg-slate-100'}`}>{s.type}</span>
-                      <p className="font-bold text-slate-900 mt-1.5">{s.title}</p>
-                      <p className="text-sm text-slate-500 flex items-center gap-1.5 mt-1"><Clock className="w-4 h-4" /> {d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}{s.location ? ` • ${s.location}` : ''}</p>
-                      {s.description && <p className="text-sm text-slate-600 mt-1">{s.description}</p>}
-                      {s.committee && <p className="text-xs text-slate-400 mt-1">Committee: {s.committee}</p>}
-                    </div>
+                    <button key={s.id} onClick={() => { setSelectedDate(s.date); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1)); }} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', textAlign: 'left', background: '#fff', border: '1px solid #f5f5f4', borderRadius: 12, padding: 12, cursor: 'pointer', width: '100%', transition: 'transform 200ms cubic-bezier(0.22,1,0.36,1), box-shadow 200ms cubic-bezier(0.22,1,0.36,1)' }}
+                      onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)'; e.currentTarget.style.boxShadow = '0 12px 24px rgba(0,0,0,0.10)'; }}
+                      onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = 'none'; }}>
+                      <div style={{ background: NAVY, color: '#fff', borderRadius: 10, padding: '8px 10px', textAlign: 'center', minWidth: 52, flexShrink: 0 }}>
+                        <div style={{ color: GOLD, fontWeight: 900, fontSize: 18, lineHeight: 1 }}>{d.getDate()}</div>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>{d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</div>
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <p style={{ fontSize: 13, fontWeight: 800, color: NAVY, margin: 0, lineHeight: 1.4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{s.title}</p>
+                        <p style={{ fontSize: 12, color: '#78716c', margin: '4px 0 0', lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word' }}>{s.time} - {s.location}</p>
+                        {s.committee && s.committee !== '— Walay Committee / Regular Session —' && <p style={{ fontSize: 11, fontWeight: 700, color: NAVY, margin: '4px 0 0' }}>{s.committee}</p>}
+                        {isLive(s) && <p style={{ fontSize: 11, fontWeight: 800, color: '#e11d48', margin: '4px 0 0' }}>● LIVE NOW</p>}
+                      </div>
+                    </button>
                   );
                 })}
-                <p className="text-slate-400 text-xs flex items-start gap-1"><MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Sangguniang Bayan Session Hall, Ubay, Bohol</p>
               </div>
             )}
           </div>
