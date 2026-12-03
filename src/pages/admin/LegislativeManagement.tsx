@@ -33,7 +33,6 @@ const fixOcrText = (s: string): string => {
   ];
   for (const [pat, rep] of fixes) out = out.replace(pat, rep);
   out = out.replace(/[#@£€¥§¶~^`_{}\[\]\\|<>]{2,}/g, ' ').replace(/\s+/g, ' ').trim();
-  // Fix Paddle mixed-case garbage: suBiECT -> SUBJECT, cOMPLiANCE -> COMPLIANCE
   out = out.split(' ').map(w => {
     const clean = w.replace(/[^A-Za-z]/g, '');
     if (clean.length > 3 && /[a-z][A-Z]/.test(clean) && /[A-Z]/.test(clean)) return w.toUpperCase();
@@ -42,8 +41,6 @@ const fixOcrText = (s: string): string => {
   return out;
 };
 
-// ===== CLOSEST AUTHOR MATCH — ADDITIVE ONLY =====
-// If AI cannot read the author (OCR typo), match to the closest of the 11 fixed names
 const FIXED_AUTHORS = [
   'HON. ATTY. KIM GERONIMO B. FUENTES',
   'HON. DANIEL R. DELIMA, II',
@@ -72,7 +69,6 @@ const matchClosestAuthor = (raw: string): string => {
   if (!raw) return raw;
   const cleanRaw = fixOcrText(raw).toUpperCase().replace(/HON\.?/g, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleanRaw) return raw;
-  // Exact match na — return fixed dayon
   for (const f of FIXED_AUTHORS) {
     const cleanF = f.toUpperCase().replace(/HON\.?/g, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
     if (cleanRaw === cleanF) return f;
@@ -82,18 +78,15 @@ const matchClosestAuthor = (raw: string): string => {
   for (const f of FIXED_AUTHORS) {
     const cleanF = f.toUpperCase().replace(/HON\.?/g, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
     const fWords = cleanF.split(' ').filter(w => w.length > 2);
-    // Last name is strongest signal — GAVAS, TANJAY, FUENTES, etc.
     const rawLast = rawWords[rawWords.length - 1] || '';
     const fLast = fWords[fWords.length - 1] || '';
     const lastDist = levenshtein(rawLast, fLast);
     let score = 0;
     if (rawLast === fLast) score += 50;
     else if (lastDist <= 2 && rawLast.length >= 4) score += 40 - lastDist * 5;
-    // First name / middle words match
     for (const w of rawWords) {
       if (fWords.includes(w)) score += 15;
       else {
-        // Fuzzy word match — FAGUNDO ~ FACUNDO
         for (const fw of fWords) {
           if (w.length >= 4 && fw.length >= 4 && levenshtein(w, fw) <= 2) { score += 10; break; }
         }
@@ -101,13 +94,9 @@ const matchClosestAuthor = (raw: string): string => {
     }
     if (score > bestScore) { bestScore = score; best = f; }
   }
-  // Threshold: kinahanglan last name match + at least 1 other word, or taas kaayo nga score
   if (bestScore >= 55) return best;
-  return raw; // Layo ra — previous term author, bilin lang original autofill
+  return raw;
 };
-
-// DIRECT R2 ONLY - no Supabase fallback, so Supabase will not fill up
-// uploadToR2 from ../../utils/r2Upload.ts
 
 export default function LegislativeManagement() {
   const [legislations, setLegislations] = useState<Legislation[]>([]);
@@ -115,7 +104,6 @@ export default function LegislativeManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
-  // ===== EXPORT INVENTORY - ADDITIVE ONLY, do not touch others =====
   const [exportType, setExportType] = useState('all');
   const [exportYear, setExportYear] = useState('all');
   const [exportAuthor, setExportAuthor] = useState('all');
@@ -129,13 +117,11 @@ export default function LegislativeManagement() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({ ordinance_no: '', title: '', description: '', author: '', status: 'Approved', type: 'Ordinance', date_approved: '', legislation_type: 'Ordinance', year_series: new Date().getFullYear().toString(), full_text: '', classification: '' });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  // ===== COPY REQUESTS - ADDITIVE ONLY, do not touch legislations =====
   const [activeTab, setActiveTab] = useState<'legislations' | 'requests'>('legislations');
   const [copyRequests, setCopyRequests] = useState<any[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestStatusFilter, setRequestStatusFilter] = useState('all');
   const [selectedRequest, setSelectedRequest] = useState<any | null>(null);
-  // ===== REPLY - ADDITIVE ONLY =====
   const [replyText, setReplyText] = useState('');
   const [includePdfLink, setIncludePdfLink] = useState(true);
   const [replySending, setReplySending] = useState(false);
@@ -153,20 +139,16 @@ export default function LegislativeManagement() {
     else alert('Unable to update! Run the FIX-copy_requests-UPDATE-DELETE-policy.sql in Supabase — Error: ' + error.message);
   };
   const handleReplyViaEmail = async (r: any) => {
-    // FIX: Gmail compose in a new window, not window.location.href = mailto (blocked / nothing happens without a default mail client, and breaks when body is too long)
     const msg = replyText.trim() || `Hello ${r.requester_name},\n\nYour requested copy for ${r.legislation_number || ''} - ${r.legislation_title || ''} is ready.\n\nPlease see the attached file / link from the SB Ubay Legislative Portal.\n\nThank you,\nSangguniang Bayan of Ubay`;
     const pdfPart = (includePdfLink && (r as any).pdf_url) ? `\n\nPDF Link: ${(r as any).pdf_url}` : `\n\nNote: The PDF file is attached to this email.`;
     const fullBody = msg + pdfPart + `\n\n---\nOriginal Request:\nPurpose: ${r.purpose || ''}\nLegislation: ${r.legislation_number || ''} - ${r.legislation_title || ''}`;
     const subject = `Re: Your Copy Request - ${r.legislation_number || ''} ${r.legislation_title || ''}`;
-    // 1. Open Gmail immediately — do not wait for Supabase save
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(r.requester_email || '')}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullBody)}`;
     const w = 600, h = 700;
     const left = window.screenX + (window.outerWidth - w) / 2;
     const top = window.screenY + (window.outerHeight - h) / 2;
-    window.open(gmailUrl, 'replyEmail', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`); // FIX: small popup, not full tab
-    // 2. Fallback: copy to clipboard so if popup is blocked, paste in Gmail
+    window.open(gmailUrl, 'replyEmail', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
     try { await navigator.clipboard?.writeText(fullBody); } catch (e) {}
-    // 3. Save to Supabase — if it fails (column missing / RLS), it will not block the email since it is already open
     setReplySending(true);
     try {
       const { error } = await supabase.from('copy_requests').update({ admin_reply: msg, replied_at: new Date().toISOString(), status: 'Approved' }).eq('id', r.id);
@@ -190,11 +172,8 @@ export default function LegislativeManagement() {
     setLoading(false);
   };
 
-  // ===== EXPORT RESO / ORDINANCE - CSV, by Year / Author / Classification =====
   const handleExportCSV = () => {
-    // FIX: Export what you see — use filtered (table) to match your filter
     let rows = [...filtered];
-    // (already filtered via table — no need to re-filter here)
     if (rows.length === 0) { alert('No records found for the selected filter!'); return; }
     const esc = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const header = ['No.', 'Title', 'Type', 'Classification', 'Author', 'Year', 'Date Approved', 'Status'];
@@ -222,7 +201,6 @@ export default function LegislativeManagement() {
     return fullText;
   };
 
-  // ===== PADDLE OCR - ADDITIVE ONLY, SAME FUNCTION NAME, SAME RETURN =====
   const paddleServiceRef = useRef<any>(null);
   const getPaddleService = async () => {
     if (!paddleServiceRef.current) {
@@ -258,7 +236,6 @@ export default function LegislativeManagement() {
 
   const parseFromText = (text: string, filename: string) => {
     let title = ''; let author = ''; let dateApproved = ''; let ordinanceNo = '';
-    // FIX: TOP HEADER ONLY — pinaka-top nga RESO/ORD NO. lang ang basehan, dili ang sulod sa title sama sa BARANGAY RESOLUTION NO. 05
     const headerText = fixOcrText(text).substring(0, 800);
     const headerMatch = headerText.match(/(?:RESOLUTION|ORDINANCE)\s*NO\.?\s*(\d+)/i);
     if (headerMatch) ordinanceNo = headerMatch[1];
@@ -293,22 +270,25 @@ export default function LegislativeManagement() {
       if (!groqKey) throw new Error('No Groq key');
       const cleanedText = fixOcrText(extractedText);
       const prompt = `You are an assistant for the Ubay Legislative Portal. Extract the information from the document text below and return ONLY JSON, no other text.\n\nText:\n${cleanedText.substring(0, 8000)}\n\nFilename: ${filename}\n\nReturn this JSON format:\n{\n  "ordinance_no": "395",\n  "title": "complete title, copy EXACTLY from document",\n  "description": "1-2 sentence summary in English",\n  "author": "name of the sponsor / author",\n  "date_approved": "YYYY-MM-DD",\n  "type": "Resolution or Ordinance",\n  "classification": "Pick ONE from: Sports Development / Education and Culture / Business Establishments / Peace and Order / Public Officials / Social Services / Public Properties / Market and Slaughterhouses / Traffic and Transportation / Agriculture/Fisheries / Health and Sanitation / Tourism / Barangay Affairs / Appropriation/Budget / Environment / Building Regulations / Amusements/Games/Recreation / Public Utilities / Revenue / Taxation / Fees / Parks and Playgrounds / Public Morals / Governance / Administrative / Trade / Sports / Labor / Personnel - empty if Resolution",\n  "year_series": "2026"\n}\n\nSTRICT RULES:\n- title: Copy EXACTLY as in document, keep EXACT word order! DO NOT summarize! DO NOT shorten! If document title is long, copy ALL of it! Fix ONLY spelling/caps (suBiECT -> SUBJECT). NEVER include author/sponsor in title! STOP title BEFORE any of: (Sponsored by, (Authored by, Authored by, Sponsored by, Author:, Sponsored: - cut them ALL off!\n- description: Summarize with correct grammar, spelling, verb tense, and punctuation.\n- author: Full name, including middle initial.\n- ordinance_no: MUST be the TOP HEADER number ONLY — the FIRST RESOLUTION NO. / ORDINANCE NO. that appears BEFORE the title (in the header, e.g. RESOLUTION NO. 377). NEVER use a number inside the title, e.g. if title says BARANGAY RESOLUTION NO. 05, ENDORSING BARANGAY RESOLUTION NO. 05, APPROVING BARANGAY ORDINANCE NO. 12 — IGNORE those, they are NOT the SB number. If header number exists, use it. Else use filename. Numbers only\n- classification: only if type is Ordinance, pick from the 25 official classifications based on content, else return \"\"\n- If not found, return ""\n- Do not invent numbers or names`;
-      const MODELS = ['meta-llama/llama-4-maverick-17b-128e-instruct','meta-llama/llama-4-scout-17b-16e-instruct','openai/gpt-oss-120b','qwen/qwen3-32b'];
+      // ===== FIX: GROQ LIVE MODELS ONLY + 20s TIMEOUT — GOLDEN RULE: kini ra nga block ang gi-ilis =====
+      const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
       let parsed: any = null; let lastError = '';
       for (const model of MODELS) {
         try {
           setAiStatus(`Analyzing document using ${model}...`);
-          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Authorization': `Bearer ${groqKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.1, response_format: { type: 'json_object' } }) });
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 20000);
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Authorization': `Bearer ${groqKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.1, response_format: { type: 'json_object' } }), signal: ctrl.signal });
+          clearTimeout(timer);
           if (!res.ok) { lastError = res.status + ' ' + model; continue; }
           const data = await res.json();
           const content = data.choices?.[0]?.message?.content;
           if (!content) continue;
           parsed = JSON.parse(content); break;
-        } catch (e: any) { continue; }
+        } catch (e: any) { lastError = e?.name || 'fetch-failed'; continue; }
       }
       if (!parsed) throw new Error('All Groq models failed: ' + lastError);
       parsed.title = fixOcrText(parsed.title || ''); parsed.description = fixOcrText(parsed.description || ''); parsed.author = matchClosestAuthor(fixOcrText(parsed.author || ''));
-      // SAFETY NET: TOP HEADER wins over Groq — kung naay header number, mao na ang final, dili ang sulod sa title
       const _headerNo = fixOcrText(extractedText).substring(0, 800).match(/(?:RESOLUTION|ORDINANCE)\s*NO\.?\s*(\d+)/i);
       if (_headerNo) parsed.ordinance_no = _headerNo[1];
       setFormData(prev => ({ ...prev, ordinance_no: parsed.ordinance_no || prev.ordinance_no, title: prev.title || (parsed.title ? parsed.title.replace(/\s*\(?\s*(?:Sponsored by|Authored by|Author:|Sponsored:|Submitted by|Introduced by|Presented by).*$/i, '').trim() : parsed.title), description: parsed.description || prev.description, author: parsed.author || prev.author, date_approved: parsed.date_approved || prev.date_approved, type: parsed.type || prev.type, legislation_type: parsed.type || prev.legislation_type, classification: (OFFICIAL_CLASSIFICATIONS.includes(parsed.classification) ? parsed.classification : prev.classification), year_series: parsed.year_series || prev.year_series, full_text: extractedText.substring(0, 50000) }));
@@ -324,7 +304,6 @@ export default function LegislativeManagement() {
     const file = e.target.files?.[0]; if (!file) return;
     setSelectedFile(file); setAiLoading(true); setAiStatus('Extracting text from PDF...');
     try {
-      // ===== AUTO DETECT - NO MANUAL TYPE NEEDED =====
       let firstPageText = '';
       try { firstPageText = await extractTextWithPdfjs(file, 1); } catch (err) { firstPageText = ''; }
       const upperFirst = (firstPageText + ' ' + file.name).toUpperCase();
@@ -382,7 +361,7 @@ export default function LegislativeManagement() {
         else if (/TRADE|COMMERCE|MARKET.*TRADE/.test(up)) autoClass = 'Trade';
         else if (/SPORTS/.test(up)) autoClass = 'Sports';
         else if (/LABOR|PERSONNEL|EMPLOYEE|CASUAL|JOB ORDER/.test(up)) autoClass = 'Labor / Personnel';
-        setFormData(prev => ({ ...prev, classification: autoClass })); // FIX: force auto-select, not prev || auto
+        setFormData(prev => ({ ...prev, classification: autoClass }));
       }
       const manual = parseFromText(extractedText, file.name);
       if (manual.ordinanceNo || manual.title) setFormData(prev => ({ ...prev, ordinance_no: manual.ordinanceNo || prev.ordinance_no, year_series: manual.yearSeries || prev.year_series, title: manual.title ? manual.title.replace(/\s*\(?\s*(?:Sponsored by|Authored by|Author:|Sponsored:|Submitted by|Introduced by|Presented by).*$/i, '').trim() : prev.title, author: manual.author || prev.author, date_approved: manual.dateApproved || prev.date_approved }));
@@ -441,7 +420,6 @@ export default function LegislativeManagement() {
     const matchSearch = (l.title + l.ordinance_no + l.author).toLowerCase().includes(searchTerm.toLowerCase());
     const matchType = filterType === 'all' || l.type === filterType || l.legislation_type === filterType;
     const matchYear = filterYear === 'all' || l.year_series === filterYear;
-    // FIX: Export filters ALSO filter the table — para kung mag-filter ka sa Export box, mausab gyud ang table
     const matchExportType = exportType === 'all' || l.type === exportType || l.legislation_type === exportType;
     const matchExportYear = exportYear === 'all' || String(l.year_series) === String(exportYear);
     const matchExportAuthor = exportAuthor === 'all' || (l.author || '') === exportAuthor;
@@ -457,7 +435,6 @@ export default function LegislativeManagement() {
           <Plus size={18} /> Add Legislation
         </button>
       </div>
-      {/* ===== TABS - ADDITIVE ONLY ===== */}
       <div className="flex gap-2 mb-4">
         <button onClick={() => setActiveTab('legislations')} className={`px-4 py-2.5 rounded-lg text-sm font-bold ${activeTab === 'legislations' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>Legislations ({legislations.length})</button>
         <button onClick={() => { setActiveTab('requests'); fetchCopyRequests(); }} className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 ${activeTab === 'requests' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Inbox size={16} /> Copy Requests {copyRequests.filter(r => r.status === 'Pending').length > 0 && <span className="bg-yellow-400 text-slate-900 text-xs px-2 py-0.5 rounded-full">{copyRequests.filter(r => r.status === 'Pending').length} Pending</span>}</button>
@@ -480,7 +457,7 @@ export default function LegislativeManagement() {
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${r.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : r.status === 'Approved' ? 'bg-green-100 text-green-800' : r.status === 'Done' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800'}`}>{r.status || 'Pending'}</span>
                   </div>
                   <p className="text-sm font-bold leading-snug mb-1">{r.legislation_title || '—'}</p>
-                  <p className="text-xs text-gray-600">👤 {r.requester_name} • ✉️ {r.requester_email} {r.requester_phone ? `• 📞 ${r.requester_phone}` : ''}</p>
+                  <p className="text-xs text-gray-600">👤 {r.requester_name} • ✉ {r.requester_email} {r.requester_phone ? `• 📞 ${r.requester_phone}` : ''}</p>
                   <p className="text-xs text-gray-600 mt-1">📝 Purpose: {r.purpose}</p>
                   {(r as any).pdf_url && <p className="text-xs text-blue-600 mt-1 break-all">🔗 PDF: {(r as any).pdf_url}</p>}
                   <p className="text-xs text-gray-400 mt-1">{r.created_at ? new Date(r.created_at).toLocaleString() : ''}</p>
@@ -528,7 +505,6 @@ export default function LegislativeManagement() {
         </div>
       )}
       {activeTab === 'legislations' && (<>
-      {/* ===== EXPORT INVENTORY - ADDITIVE ONLY ===== */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4 mb-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
           <h3 className="font-semibold text-sm sm:text-base text-blue-900">Export Reso / Ordinance — Inventory</h3>
