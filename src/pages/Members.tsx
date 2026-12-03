@@ -32,6 +32,32 @@ export default function Members() {
     fetchMembers()
   }, [])
 
+  // CENTER BULGE - mobile ra, pag naa sa tunga sa screen
+  useEffect(() => {
+    let raf = 0
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const center = window.innerHeight / 2
+        const cards = document.querySelectorAll('.v2-bulge-target')
+        let best: any = null
+        let bestDist = Infinity
+        cards.forEach((c: any) => {
+          const r = c.getBoundingClientRect()
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            const d = Math.abs((r.top + r.bottom) / 2 - center)
+            if (d < bestDist) { bestDist = d; best = c }
+          }
+        })
+        cards.forEach((c: any) => c.classList.remove('v2-bulge-active'))
+        if (best && bestDist < 220) best.classList.add('v2-bulge-active')
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
+  }, [])
+
   const presiding = members.find((m) => m.display_order === 1)
   const sbMembers = members.filter((m) => m.display_order !== 1)
 
@@ -60,6 +86,10 @@ export default function Members() {
         }
         .member-card { transition: transform 200ms cubic-bezier(0.4,0,0.2,1), box-shadow 200ms; }
         .member-card:hover { transform: scale(1.03); box-shadow: 0 12px 30px rgba(0,0,0,0.12); }
+        .v2-bulge-target { transition: transform .35s ease, box-shadow .35s ease !important; }
+        @media (max-width: 640px) {
+          .v2-bulge-active { transform: scale(1.04) translateY(-4px) !important; box-shadow: 0 18px 35px rgba(0,0,0,.15) !important; border-color:#facc15 !important; z-index:2; }
+        }
       `}</style>
 
       <PageBanner
@@ -74,7 +104,7 @@ export default function Members() {
         ) : (
           <>
             {presiding && (
-              <div className="presiding-grid" style={{ display: 'grid', gridTemplateColumns: '340px 1fr', background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden', marginBottom: 28 }}>
+              <div className="presiding-grid v2-bulge-target" style={{ display: 'grid', gridTemplateColumns: '340px 1fr', background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden', marginBottom: 28 }}>
                 <div style={{ background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
                   {presiding.photo_url ? (
                     <img src={presiding.photo_url} alt={presiding.name} style={{ width: '100%', maxWidth: 300, height: 360, objectFit: 'contain', background: '#fff', borderRadius: 8 }} />
@@ -121,7 +151,7 @@ export default function Members() {
 
             <div className="members-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16 }}>
               {filtered.map((m) => (
-                <div key={m.id} className="member-card" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden' }}>
+                <div key={m.id} className="member-card v2-bulge-target" style={{ background: '#fff', borderRadius: 12, border: '1px solid #e7e5e4', overflow: 'hidden' }}>
                   <div style={{ background: '#fff', height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                     {m.photo_url ? (
                       <img src={m.photo_url} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff' }} />
