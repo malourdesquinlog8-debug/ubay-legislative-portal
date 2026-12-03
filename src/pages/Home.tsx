@@ -154,6 +154,16 @@ export default function Home() {
         .v2-text-link:hover{transform:translateX(4px) scale(1.05);color:#0f172a !important;text-decoration:underline}
         .v2-members-section{position:relative;z-index:1;clear:both;margin-top:48px}
         @media(max-width:768px){.v2-hero h2{font-size:36px}.v2-hero-inner{padding:44px 0 90px}.v2-legis-row{flex-direction:column}}
+        /* ===== HOME MOBILE FIX - same pattern as Members.tsx ===== */
+        @media(max-width:900px){
+          .home-grid{grid-template-columns:1fr 1fr !important;}
+          .home-grid-news{grid-template-columns:1fr !important;}
+        }
+        @media(max-width:520px){
+          .home-grid{grid-template-columns:1fr !important;}
+          .home-grid img{height:200px !important;object-fit:cover !important;}
+          .home-grid h3,.home-grid p{display:-webkit-box !important;-webkit-line-clamp:3 !important;-webkit-box-orient:vertical !important;overflow:hidden !important;}
+        }
       `}</style>
 
       <section className="v2-hero">
@@ -215,7 +225,7 @@ export default function Home() {
             </div>
             <Link to="/members" className="v2-text-link" style={{ fontWeight: 700, fontSize: 14, color: '#a16207' }}>View all members →</Link>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 16 }}>
+          <div className="home-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 16 }}>
             {members.slice(0, 4).map((m: any) => {
               const photo = m.photo_url || m.photo || '';
               const isViceMayor = Number(m.display_order) === 1;
@@ -239,7 +249,7 @@ export default function Home() {
           <p style={{ color: '#a16207', fontWeight: 800, fontSize: 12, letterSpacing: '.25em' }}>AT A GLANCE</p>
           <h2 style={{ fontFamily: 'Georgia,serif', fontSize: 36, fontWeight: 800, marginTop: 10, color: '#0f172a' }}>Work of the Sanggunian, in numbers</h2>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 24 }}>
+        <div className="home-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 24 }}>
           <div className="v2-card v2-glance" style={{ textAlign: 'center', padding: '24px 16px' }}>
             <p style={{ fontSize: 22 }}>📄</p>
             <AnimatedNumber value={ordinanceCount} />
@@ -299,7 +309,7 @@ export default function Home() {
             <Link to="/news" className="v2-text-link" style={{ fontWeight: 700, fontSize: 14, color: '#a16207' }}>View all news →</Link>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 16, marginTop: 16 }}>
+        <div className="home-grid home-grid-news" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 16, marginTop: 16 }}>
           {news.length === 0 && (
             <p style={{ color: '#64748b', fontSize: 14, padding: '18px 0' }}>No news yet. Add one from Admin → News & Events, check Publish immediately.</p>
           )}
