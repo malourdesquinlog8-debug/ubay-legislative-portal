@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: " 【entity-Inter¦canonical_name=Inter】", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: " Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Merriweather", Georgia, Cambria, "Times New Roman", Times, serif;
   --color-lgu-blue-900: #0f172a;
   --color-lgu-blue-800: #1e293b;
@@ -91,21 +91,17 @@ h1, h2, h3, h4, h5, h6 {
     letter-spacing: 0.15em !important;
   }
 
-  /* ===== BAG-O - TIWAS MOBILE FIX - CARDS + HERO ===== */
+  /* ===== FINAL V2 - TAILWIND FIX - KANI ANG MO-WORK ===== */
 
-  /* 1. TANAN GRID SA HOME - 1 COLUMN RA SA MOBILE */
-  /* Mao ni nagpa-taas sa News / Legislation / Members */
-  div[style*="gridTemplateColumns"] {
+  /* 1. TANAN TAILWIND GRID -> 1 COLUMN SA MOBILE */
+  /* Ang Home kay Tailwind grid, dili inline style */
+  .grid {
     grid-template-columns: 1fr !important;
     gap: 14px !important;
-    padding-left: 16px !important;
-    padding-right: 16px !important;
   }
 
-  /* 2. HERO - ayaw pa-lapawa sa edge */
-  /* Ang "Legislative Transparency at Your Fingertips" */
-  main h1:first-of-type,
-  div h1 {
+  /* 2. HERO - ayaw pa-lapawa */
+  main h1 {
     font-size: 32px !important;
     line-height: 1.15 !important;
     padding-left: 16px !important;
@@ -114,22 +110,21 @@ h1, h2, h3, h4, h5, h6 {
     overflow-wrap: break-word !important;
   }
 
-  main h2,
-  div h2 {
+  main h2 {
     font-size: 23px !important;
     line-height: 1.25 !important;
   }
 
-  /* Ayaw pagamay ang header h1 - gi-fix na sa taas nga 22px */
+  /* Header h1 - pabilin 22px */
   header h1 {
     font-size: 22px !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
 
-  /* 3. CARDS - 3 lines ra, dili na 10 lines */
-  div[style*="gridTemplateColumns"] h3,
-  div[style*="gridTemplateColumns"] p {
+  /* 3. CARDS - 3 lines ra */
+  .grid h3,
+  .grid p {
     display: -webkit-box !important;
     -webkit-line-clamp: 3 !important;
     -webkit-box-orient: vertical !important;
@@ -137,7 +132,7 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   /* 4. CARD IMAGE - 200px ra */
-  div[style*="gridTemplateColumns"] img {
+  .grid img {
     height: 200px !important;
     object-fit: cover !important;
   }
