@@ -126,7 +126,35 @@ export default function SessionCalendar() {
       <PageBanner crumb="Session Calendar" title="Session Calendar" description="View the schedule of regular sessions, committee hearings, and public hearings of the Sangguniang Bayan of Ubay." />
 
       <div className="session-layout" style={{ maxWidth: 1170, margin: '0 auto', padding: '28px 24px 40px', display: 'grid', gridTemplateColumns: '1fr 360px', gap: 20, alignItems: 'start' }}>
-        <style>{`@media (max-width: 900px) { .session-layout { grid-template-columns: 1fr !important; } }`}</style>
+        <style>{`
+          @media (max-width: 900px) { .session-layout { grid-template-columns: 1fr !important; } }
+          .cal-dot{ display:none; }
+          @media (max-width: 640px) {
+            .session-layout{ padding:16px 12px 28px !important; gap:14px !important; }
+            .cal-cell{
+              min-height:52px !important;
+              height:52px !important;
+              padding:4px 2px 6px !important;
+              display:flex !important;
+              flex-direction:column !important;
+              align-items:center !important;
+              justify-content:flex-start !important;
+            }
+            .cal-cell-empty{ min-height:52px !important; height:52px !important; }
+            .cal-pill{ display:none !important; }
+            .cal-dot{
+              display:block !important;
+              width:6px !important;
+              height:6px !important;
+              border-radius:999px !important;
+              background:${GOLD} !important;
+              margin-top:3px !important;
+              flex-shrink:0 !important;
+            }
+            .cal-day-num{ width:24px !important; height:24px !important; font-size:12px !important; }
+            .cal-weekday{ padding:8px 2px !important; font-size:10px !important; }
+          }
+        `}</style>
 
         {/* LEFT — CALENDAR */}
         <div style={{ background: '#fff', borderRadius: 16, overflow: 'hidden', border: '1px solid #e7e5e4', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
@@ -141,29 +169,30 @@ export default function SessionCalendar() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid #f5f5f4', background: '#fafaf9' }}>
             {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(d => (
-              <div key={d} style={{ padding: '10px 8px', textAlign: 'center', fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#78716c' }}>{d}</div>
+              <div key={d} className="cal-weekday" style={{ padding: '10px 8px', textAlign: 'center', fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#78716c' }}>{d}</div>
             ))}
           </div>
 
           {loading ? <p style={{ padding: 24, textAlign: 'center', color: '#78716c' }}>Loading sessions...</p> : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
               {cells.map((dateStr, i) => {
-                if (!dateStr) return <div key={'empty-' + i} style={{ minHeight: 92, borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4' }} />;
+                if (!dateStr) return <div key={'empty-' + i} className="cal-cell-empty" style={{ minHeight: 92, borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4' }} />;
                 const daySessions = sessions.filter(s => s.date === dateStr);
                 const dayNum = parseDate(dateStr).getDate();
                 const isSelected = dateStr === selectedDate;
                 return (
-                  <button key={dateStr} onClick={() => setSelectedDate(dateStr)} style={{ minHeight: 92, padding: '8px 6px', textAlign: 'left', background: isSelected ? '#fef9c3' : '#fff', border: 'none', borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4', cursor: 'pointer', verticalAlign: 'top' }}>
+                  <button key={dateStr} onClick={() => setSelectedDate(dateStr)} className="cal-cell" style={{ minHeight: 92, padding: '8px 6px', textAlign: 'left', background: isSelected ? '#fef9c3' : '#fff', border: 'none', borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4', cursor: 'pointer', verticalAlign: 'top' }}>
                     <div style={{ display: 'flex', justifyContent: 'center' }}>
-                      <span style={{ width: 26, height: 26, borderRadius: 999, background: isSelected ? NAVY : 'transparent', color: isSelected ? '#fff' : NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800 }}>{dayNum}</span>
+                      <span className="cal-day-num" style={{ width: 26, height: 26, borderRadius: 999, background: isSelected ? NAVY : 'transparent', color: isSelected ? '#fff' : NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800 }}>{dayNum}</span>
                     </div>
-                    <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div className="cal-pill" style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {daySessions.slice(0, 2).map(s => (
                         <span key={s.id} style={{ background: TYPE_COLOR[s.type] || NAVY, color: s.type === 'Regular Session' ? NAVY : '#fff', fontSize: 10, fontWeight: 700, padding: '3px 6px', borderRadius: 999, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', textAlign: 'center' }}>
                           {s.type === 'Regular Session' ? (s.title || 'Regular Session') : s.type}
                         </span>
                       ))}
                     </div>
+                    {daySessions.length > 0 && <span className="cal-dot" />}
                   </button>
                 );
               })}
