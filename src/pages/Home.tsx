@@ -67,6 +67,31 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const center = window.innerHeight / 2;
+        const cards = document.querySelectorAll('.v2-bulge-target');
+        let best: any = null;
+        let bestDist = Infinity;
+        cards.forEach((c: any) => {
+          const r = c.getBoundingClientRect();
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            const d = Math.abs((r.top + r.bottom) / 2 - center);
+            if (d < bestDist) { bestDist = d; best = c; }
+          }
+        });
+        cards.forEach((c: any) => c.classList.remove('v2-bulge-active'));
+        if (best && bestDist < 180) best.classList.add('v2-bulge-active');
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, []);
+
   function initials(name: string) {
     return String(name || '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'H';
   }
@@ -136,6 +161,8 @@ export default function Home() {
         .v2-card{background:#fff;border:1px solid #eee6c8;border-radius:14px;padding:22px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
         .v2-glance{transition:transform .25s ease, box-shadow .25s ease;cursor:pointer}
         .v2-glance:hover{transform:scale(1.06) translateY(-6px);box-shadow:0 18px 35px rgba(0,0,0,.16);border-color:#facc15}
+        .v2-bulge-target{transition:transform .35s ease, box-shadow .35s ease !important;}
+        .v2-bulge-active{transform:scale(1.06) translateY(-6px) !important;box-shadow:0 18px 35px rgba(0,0,0,.18) !important;border-color:#facc15 !important;z-index:2;}
         .v2-member-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.04)}
         .v2-member-avatar{width:120px;height:120px;border-radius:999px;background:#fff;color:#0f172a;border:3px solid #facc15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin:0 auto;overflow:hidden}
         .v2-member-avatar img{width:100% !important;height:100% !important;object-fit:cover !important;object-position:center top !important;transform:none !important;background:#fff !important;border-radius:999px !important;}
@@ -244,7 +271,7 @@ export default function Home() {
               const subtitle = m.position || (isViceMayor ? 'Vice Mayor / Presiding Officer' : 'SB Member');
               const committeeLabel = isViceMayor ? 'Presiding Officer' : (m.committee || m.committee_chairmanship || 'SB Member');
               return (
-                <div key={m.id} className="v2-member-card v2-glance" style={{ textAlign: 'center' }}>
+                <div key={m.id} className="v2-member-card v2-glance v2-bulge-target" style={{ textAlign: 'center' }}>
                   <div className="v2-member-avatar">
                     {photo ? <img src={photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', transform: 'none', background: '#fff', borderRadius: 999 }} /> : initials(m.name)}
                   </div>
@@ -326,7 +353,7 @@ export default function Home() {
             <p style={{ color: '#64748b', fontSize: 14, padding: '18px 0' }}>No news yet. Add one from Admin → News & Events, check Publish immediately.</p>
           )}
           {news.slice(0, 2).map((n: any) => (
-            <div key={n.id} className="v2-card v2-glance">
+            <div key={n.id} className="v2-card v2-glance v2-bulge-target">
               {n.image_url && <img src={n.image_url} alt={n.title} style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 10, marginBottom: 12 }} />}
               <span style={{ background: '#0f172a', color: '#facc15', fontSize: 11, fontWeight: 800, padding: '5px 10px', borderRadius: 999 }}>{(n.category || 'PUBLIC NOTICE').toUpperCase()}</span>
               <h3 style={{ marginTop: 14, fontSize: 18 }}>{n.title}</h3>
