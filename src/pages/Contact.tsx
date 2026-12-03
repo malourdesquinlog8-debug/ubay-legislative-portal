@@ -74,13 +74,24 @@ export default function Contact() {
         description="Get in touch with the Sangguniang Bayan of Ubay for inquiries, requests, and concerns."
       />
 
-      <div style={{ maxWidth: 1170, margin: '0 auto', padding: '24px 24px 40px' }}>
+      {/* FIX LANG: MOBILE STACK, DESKTOP SIDE-BY-SIDE GIHAPON */}
+      <style>{`
+        .contact-grid{ display:grid; grid-template-columns:1fr; gap:20px; margin-top:20px; width:100%; }
+        .contact-grid > *{ min-width:0; }
+        .contact-name-grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+        @media (min-width: 900px){
+          .contact-grid{ grid-template-columns:1fr 1.2fr; }
+          .contact-name-grid{ grid-template-columns:1fr 1fr; }
+        }
+      `}</style>
+
+      <div style={{ maxWidth: 1170, margin: '0 auto', padding: '24px 16px 40px', overflowX: 'hidden' }}>
         <h2 style={{ fontSize: 28, fontWeight: 800, color: NAVY, margin: '8px 0 4px' }}>Get in Touch</h2>
         <p style={{ fontSize: 14, color: '#57534e', margin: 0 }}>
           We are here to assist you with your inquiries, requests, and concerns about local legislation and SB services.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 20, marginTop: 20 }}>
+        <div className="contact-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ background: NAVY, borderRadius: 12, padding: 28, color: '#fff', display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div>
@@ -111,7 +122,7 @@ export default function Contact() {
                   <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Mail className="w-5 h-5" /></span>
                   <div>
                     <p style={{ fontSize: 12, fontWeight: 800, margin: 0, color: GOLD }}>Email</p>
-                    <p style={{ fontSize: 13, margin: '4px 0 0' }}>sanggunianbayanubay@gmail.com</p>
+                    <p style={{ fontSize: 13, margin: '4px 0 0', wordBreak: 'break-all' }}>sanggunianbayanubay@gmail.com</p>
                   </div>
                 </div>
 
@@ -178,7 +189,7 @@ export default function Contact() {
                     {error}
                   </div>
                 )}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="contact-name-grid">
                   <div>
                     <label style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>Full Name *</label>
                     <input
