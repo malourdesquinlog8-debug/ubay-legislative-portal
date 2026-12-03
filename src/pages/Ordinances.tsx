@@ -170,9 +170,11 @@ export default function Ordinances() {
 
       <div className="py-6">
       <style>{`
+        /* WALAY BULGE - HIGHLIGHT RA ON HOVER */
+        .ord-card{ transition: background .2s ease, border-color .2s ease, box-shadow .2s ease; }
+        .ord-card:hover{ background:#fefce8 !important; border-color:#facc15 !important; box-shadow:0 4px 14px rgba(0,0,0,.08) !important; transform:none !important; translate:none !important; }
         @media (hover: none) {
-          .group:hover { transform: none !important; box-shadow: none !important; translate: none !important; }
-          button:hover { transform: none !important; box-shadow: none !important; }
+          .ord-card:hover{ background:#fff !important; border-color:#e2e8f0 !important; box-shadow:none !important; }
           * { -webkit-tap-highlight-color: transparent; }
         }
       `}</style>
@@ -254,7 +256,7 @@ export default function Ordinances() {
               </div>
             ) :
             paginatedLegislations.map((item) => (
-              <div key={item.id} className="group !transform-gpu bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-4 shadow-sm transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:!scale-[1.02] hover:!-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.15)] hover:border-slate-900/20 cursor-pointer overflow-visible">
+              <div key={item.id} className="ord-card bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-4 shadow-sm cursor-pointer overflow-visible">
                 <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-3">
                   <div className="flex-1 min-w-0 order-2 md:order-1">
                     {item.ordinance_no && (
@@ -272,7 +274,7 @@ export default function Ordinances() {
                       <span className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs">{item.legislation_type || item.type || 'Ordinance'}</span>
                     </div>
                   </div>
-                  <button onClick={() => handleViewPdf(item)} className="order-1 md:order-2 w-full md:w-auto text-xs font-bold text-slate-700 hover:text-white bg-slate-50 md:bg-transparent border border-slate-300 hover:border-slate-900 hover:bg-slate-900 px-4 py-2 md:py-1.5 rounded-full flex items-center justify-center md:justify-start gap-1.5 flex-shrink-0 transition-all hover:!scale-110 hover:shadow-lg">
+                  <button onClick={() => handleViewPdf(item)} className="order-1 md:order-2 w-full md:w-auto text-xs font-bold text-slate-700 hover:text-white bg-slate-50 md:bg-transparent border border-slate-300 hover:border-slate-900 hover:bg-slate-900 px-4 py-2 md:py-1.5 rounded-full flex items-center justify-center md:justify-start gap-1.5 flex-shrink-0 transition-colors">
                     <Eye className="w-4 h-4 md:w-3 md:h-3" /> View PDF
                   </button>
                 </div>
