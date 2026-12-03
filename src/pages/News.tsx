@@ -51,14 +51,13 @@ export default function News() {
   const [visible, setVisible] = useState(6);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  // MARQUEE - JS DRIVEN, DILI CSS
   const trackRef = useRef<HTMLDivElement | null>(null);
   const offsetRef = useRef(0);
   const draggingRef = useRef(false);
   const dragStartXRef = useRef(0);
   const dragStartOffsetRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const SPEED = 45; // px per second - ilisi kung gusto mas paspas / hinay
+  const SPEED = 45;
 
   useEffect(() => {
     (async () => {
@@ -69,7 +68,6 @@ export default function News() {
     })();
   }, []);
 
-  // NON-STOP LOOP - HOVER DILI MO-HUNONG, DRAG LANG ANG MO-OVERRIDE
   useEffect(() => {
     let raf = 0;
     const tick = (t: number) => {
@@ -78,11 +76,10 @@ export default function News() {
         const dt = lastTimeRef.current ? (t - lastTimeRef.current) / 1000 : 0;
         lastTimeRef.current = t;
         if (!draggingRef.current) {
-          offsetRef.current -= SPEED * dt; // PADUNG LEFT KANUNAY
+          offsetRef.current -= SPEED * dt;
         }
         const half = el.scrollWidth / 2;
         if (half > 0) {
-          // WRAP PARA WALAY PUTOL
           if (offsetRef.current <= -half) offsetRef.current += half;
           if (offsetRef.current > 0) offsetRef.current -= half;
         }
@@ -94,6 +91,32 @@ export default function News() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // CENTER BULGE - parehas sa Home, mobile lang mo-bulge kung naa sa tunga
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const center = window.innerHeight / 2;
+        const cards = document.querySelectorAll('.v2-bulge-target');
+        let best: any = null;
+        let bestDist = Infinity;
+        cards.forEach((c: any) => {
+          const r = c.getBoundingClientRect();
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            const d = Math.abs((r.top + r.bottom) / 2 - center);
+            if (d < bestDist) { bestDist = d; best = c; }
+          }
+        });
+        cards.forEach((c: any) => c.classList.remove('v2-bulge-active'));
+        if (best && bestDist < 220) best.classList.add('v2-bulge-active');
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, []);
+
   const onPointerDown = (e: React.PointerEvent) => {
     draggingRef.current = true;
     dragStartXRef.current = e.clientX;
@@ -102,11 +125,10 @@ export default function News() {
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!draggingRef.current) return;
-    // MO-SUNOD SA DRAG - RIGHT = MO-RIGHT, LEFT = MO-LEFT
     offsetRef.current = dragStartOffsetRef.current + (e.clientX - dragStartXRef.current);
   };
   const onPointerUp = () => {
-    draggingRef.current = false; // BUHIAN = AUTO DAGAN NA PUD
+    draggingRef.current = false;
   };
 
   const filtered = useMemo(() => {
@@ -150,6 +172,17 @@ export default function News() {
 
   return (
     <div style={{ background: CREAM, minHeight: '100vh' }}>
+      <style>{`
+        .v2-bulge-target{transition:transform .35s ease, box-shadow .35s ease !important;}
+        .v2-bulge-active{transform:scale(1.03) translateY(-4px) !important;box-shadow:0 18px 35px rgba(0,0,0,.15) !important;border-color:#facc15 !important;z-index:2;}
+        @media(max-width:640px){
+          .news-card{flex-direction:column !important;padding:0 !important;overflow:hidden !important;gap:0 !important;}
+          .news-card-body{padding:16px !important;width:100% !important;box-sizing:border-box !important;}
+          .news-thumb{width:100% !important;height:180px !important;border-radius:0 !important;order:-1 !important;}
+          .news-date{position:absolute !important;top:12px !important;left:12px !important;background:rgba(255,255,255,.95) !important;z-index:2 !important;min-width:0 !important;padding:8px 12px !important;display:flex !important;gap:6px !important;align-items:baseline !important;}
+          .news-date div{line-height:1 !important;}
+        }
+      `}</style>
       <PageBanner
         crumb="News & Events"
         title="News & Events"
@@ -233,14 +266,14 @@ export default function News() {
                 const isNotice = (n.category || '').toLowerCase().includes('notice');
                 const isOpen = expanded === String(n.id);
                 return (
-                  <div key={n.id} style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 18, display: 'flex', gap: 16, alignItems: 'flex-start', transition: 'transform .25s' }}
+                  <div key={n.id} className="news-card v2-bulge-target" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 18, display: 'flex', gap: 16, alignItems: 'flex-start', transition: 'transform .25s', position: 'relative' }}
                     onMouseEnter={x => (x.currentTarget.style.transform = 'scale(1.01)')}
                     onMouseLeave={x => (x.currentTarget.style.transform = 'scale(1)')}>
-                    <div style={{ background: CREAM, borderRadius: 10, padding: '10px 12px', textAlign: 'center', minWidth: 56, flexShrink: 0 }}>
+                    <div className="news-date" style={{ background: CREAM, borderRadius: 10, padding: '10px 12px', textAlign: 'center', minWidth: 56, flexShrink: 0 }}>
                       <div style={{ fontFamily: 'Georgia, serif', fontSize: 24, fontWeight: 800, color: NAVY, lineHeight: 1 }}>{d.day}</div>
                       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: '#78716c' }}>{d.mon}</div>
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="news-card-body" style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, color: isNotice ? NAVY : '#fff', background: isNotice ? GOLD : NAVY, padding: '4px 10px', borderRadius: 999 }}>{isNotice ? 'Notice' : 'News'}</span>
                       <h4 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '8px 0 4px', lineHeight: 1.3 }}>{n.title}</h4>
                       <p style={{ fontSize: 14, color: '#57534e', margin: 0, lineHeight: 1.5 }}>
@@ -251,9 +284,9 @@ export default function News() {
                       </button>
                     </div>
                     {n.image_url ? (
-                      <img src={n.image_url} alt="" style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 12, flexShrink: 0 }} />
+                      <img src={n.image_url} alt="" className="news-thumb" style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 12, flexShrink: 0 }} />
                     ) : (
-                      <div style={{ width: 110, height: 110, borderRadius: 12, flexShrink: 0, background: newsBg(n.title, n.category), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900, color: '#ffffff', letterSpacing: 1, textAlign: 'center', padding: 8 }}>
+                      <div className="news-thumb" style={{ width: 110, height: 110, borderRadius: 12, flexShrink: 0, background: newsBg(n.title, n.category), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900, color: '#ffffff', letterSpacing: 1, textAlign: 'center', padding: 8 }}>
                         {newsIcon(n.title, n.category)}
                       </div>
                     )}
