@@ -53,12 +53,16 @@ export default function SessionCalendar() {
   });
   const [showAgenda, setShowAgenda] = useState(true);
 
+  // FIX: SUPABASE DIRETSO, DILI NA /api/sessions
   useEffect(() => {
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch('/api/sessions');
-        const data = await res.json();
+        const { data, error } = await supabase
+          .from('sessions')
+          .select('*')
+          .order('session_date', { ascending: true });
+        if (error) throw error;
         const rows = Array.isArray(data) ? data : [];
         const mapped: Session[] = rows.map((r: any) => {
           const iso = r.session_date || '';
@@ -77,7 +81,10 @@ export default function SessionCalendar() {
           };
         });
         setSessions(mapped);
-      } catch { setSessions([]); }
+      } catch (e: any) {
+        console.error('Load sessions error:', e?.message || e);
+        setSessions([]);
+      }
       setLoading(false);
     })();
   }, []);

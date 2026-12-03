@@ -2,10 +2,12 @@
 // Ibutang sa: src/pages/AdminSessions.tsx
 // Route: /admin/sessions
 // GOLDEN RULE: Kini nga Admin page lang ang bag-o, ayaw hilabti ang LiveSession nga public page.
+// FIX: Supabase diretso, dili na /api/sessions kay walay server.js sa Vercel.
 
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { format } from 'date-fns';
+import { supabase } from '../../lib/supabase';
 
 const TYPES = ['Regular Session', 'Committee Hearing', 'Meeting', 'Special Session', 'Public Hearing'];
 const COMMITTEES = [
@@ -39,13 +41,20 @@ export default function AdminSessions() {
     video_url: '',
   });
 
-  const load = () => {
-    fetch('/api/sessions')
-      .then(r => r.json())
-      .then(d => setSessions(Array.isArray(d) ? d : []))
-      .catch(() => setSessions([]));
+  // LOAD - SUPABASE DIRETSO
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('*')
+      .order('session_date', { ascending: true });
+    if (error) {
+      console.error('Load sessions error:', error.message);
+      setSessions([]);
+      return;
+    }
+    setSessions(data || []);
   };
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const openAdd = () => {
     setEditing(null);
@@ -93,32 +102,43 @@ export default function AdminSessions() {
       video_url: form.video_url,
       streaming_platform: 'YouTube',
     };
-    const url = editing ? `/api/sessions/${editing.id}` : '/api/sessions';
-    const method = editing ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (res.ok) {
+
+    let error = null;
+    if (editing) {
+      const res = await supabase.from('sessions').update(payload).eq('id', editing.id);
+      error = res.error;
+    } else {
+      const res = await supabase.from('sessions').insert(payload);
+      error = res.error;
+    }
+
+    if (!error) {
       setShowForm(false);
       load();
       alert(editing ? 'Na-update na bro!' : 'Na-add na bro!');
     } else {
-      alert('Napakyas pag-save. Check ang /api/sessions sa server.js');
+      console.error('Save session error:', error.message);
+      alert('Napakyas pag-save: ' + error.message);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete gyud ni nga session?')) return;
-    await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
+    const { error } = await supabase.from('sessions').delete().eq('id', id);
+    if (error) alert('Napakyas pag-delete: ' + error.message);
     load();
   };
 
   const handleSetLive = async (s: any) => {
     // Usa ra ka LIVE at a time — i-End ang uban, i-Live ni
-    await fetch(`/api/sessions/${s.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...s, status: 'Live' }) });
+    await supabase.from('sessions').update({ status: 'Ended' }).eq('status', 'Live');
+    const { error } = await supabase.from('sessions').update({ status: 'Live' }).eq('id', s.id);
+    if (error) alert('Napakyas pag-Go Live: ' + error.message);
     load();
   };
 
   return (
-    <div className="max-w-[1170px]xl mx-auto px-4 py-8">
+    <div className="mx-auto px-4 py-8" style={{ maxWidth: 1170 }}>
       <div className="flex flex-wrap justify-between items-end gap-3">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2"><Calendar className="w-8 h-8 text-yellow-500" /> Session Calendar — Admin</h1>
@@ -165,7 +185,7 @@ export default function AdminSessions() {
       {/* FORM MODAL */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-          <form onSubmit={handleSave} onClick={e => e.stopPropagation()} className="bg-white rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+          <form onSubmit={handleSave} onClick={e => e.stopPropagation()} className="bg-white rounded-2xl w-full max-w-lg p-6 space-y-4 overflow-y-auto" style={{ maxHeight: '90vh' }}>
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold">{editing ? 'Edit Session' : 'Add Session'}</h2>
               <button type="button" onClick={() => setShowForm(false)}><X className="w-5 h-5" /></button>
