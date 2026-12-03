@@ -138,7 +138,7 @@ export default function Home() {
         .v2-glance:hover{transform:scale(1.06) translateY(-6px);box-shadow:0 18px 35px rgba(0,0,0,.16);border-color:#facc15}
         .v2-member-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.04)}
         .v2-member-avatar{width:120px;height:120px;border-radius:999px;background:#fff;color:#0f172a;border:3px solid #facc15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin:0 auto;overflow:hidden}
-        .v2-member-avatar img{width:100% !important;height:100% !important;object-fit:contain !important;background:#fff !important;border-radius:999px !important;}
+        .v2-member-avatar img{width:100% !important;height:100% !important;object-fit:cover !important;object-position:center 18% !important;transform:scale(1.18) !important;background:#fff !important;border-radius:999px !important;}
         .v2-committee{background:#0f172a;color:#facc15;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;display:inline-block}
         .v2-yellow{background:#facc15;border-radius:14px;padding:28px;display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
         .v2-yellow-bulge{transition:transform .25s ease, box-shadow .25s ease;cursor:pointer}
@@ -154,7 +154,15 @@ export default function Home() {
         .v2-text-link{transition:transform .25s ease, color .25s ease;display:inline-block}
         .v2-text-link:hover{transform:translateX(4px) scale(1.05);color:#0f172a !important;text-decoration:underline}
         .v2-members-section{position:relative;z-index:1;clear:both;margin-top:48px}
-        @media(max-width:768px){.v2-hero h2{font-size:36px}.v2-hero-inner{padding:44px 0 90px}.v2-legis-row{flex-direction:column}}
+        @media(max-width:768px){
+          .v2-wrap{padding-left:16px !important;padding-right:16px !important;box-sizing:border-box !important;}
+          .v2-hero-inner{padding:44px 16px 90px !important;box-sizing:border-box !important;}
+          .v2-hero h2{font-size:32px !important;line-height:1.15 !important;overflow-wrap:break-word !important;word-break:break-word !important;max-width:100% !important;}
+          .v2-hero p{font-size:14px !important;line-height:1.5 !important;max-width:100% !important;overflow-wrap:break-word !important;}
+          .v2-search{max-width:100% !important;box-sizing:border-box !important;}
+          .v2-search input{min-width:0 !important;}
+          .v2-legis-row{flex-direction:column}
+        }
         /* ===== HOME MOBILE FIX ===== */
         @media(max-width:900px){
           .home-grid{grid-template-columns:1fr 1fr !important;}
@@ -238,7 +246,7 @@ export default function Home() {
               return (
                 <div key={m.id} className="v2-member-card v2-glance" style={{ textAlign: 'center' }}>
                   <div className="v2-member-avatar">
-                    {photo ? <img src={photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff', borderRadius: 999 }} /> : initials(m.name)}
+                    {photo ? <img src={photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 18%', transform: 'scale(1.18)', background: '#fff', borderRadius: 999 }} /> : initials(m.name)}
                   </div>
                   <h3 style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 15, fontWeight: 700, marginTop: 14, lineHeight: 1.3, color: '#0f172a' }}>{m.name}</h3>
                   <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>{subtitle}</p>
