@@ -72,6 +72,11 @@ export default function Home() {
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        // DESKTOP: ayaw pag-bulge, hover ra. Mobile ra ang bulge.
+        if (window.innerWidth > 640) {
+          document.querySelectorAll('.v2-bulge-target').forEach((c: any) => c.classList.remove('v2-bulge-active'));
+          return;
+        }
         const center = window.innerHeight / 2;
         const cards = document.querySelectorAll('.v2-bulge-target');
         let best: any = null;
@@ -88,8 +93,9 @@ export default function Home() {
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     onScroll();
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
   }, []);
 
   function initials(name: string) {
@@ -162,7 +168,9 @@ export default function Home() {
         .v2-glance{transition:transform .25s ease, box-shadow .25s ease;cursor:pointer}
         .v2-glance:hover{transform:scale(1.06) translateY(-6px);box-shadow:0 18px 35px rgba(0,0,0,.16);border-color:#facc15}
         .v2-bulge-target{transition:transform .35s ease, box-shadow .35s ease !important;}
-        .v2-bulge-active{transform:scale(1.06) translateY(-6px) !important;box-shadow:0 18px 35px rgba(0,0,0,.18) !important;border-color:#facc15 !important;z-index:2;}
+        @media(max-width:640px){
+          .v2-bulge-active{transform:scale(1.06) translateY(-6px) !important;box-shadow:0 18px 35px rgba(0,0,0,.18) !important;border-color:#facc15 !important;z-index:2;}
+        }
         .v2-member-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.04)}
         .v2-member-avatar{width:120px;height:120px;border-radius:999px;background:#fff;color:#0f172a;border:3px solid #facc15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin:0 auto;overflow:hidden}
         .v2-member-avatar img{width:100% !important;height:100% !important;object-fit:cover !important;object-position:center top !important;transform:none !important;background:#fff !important;border-radius:999px !important;}

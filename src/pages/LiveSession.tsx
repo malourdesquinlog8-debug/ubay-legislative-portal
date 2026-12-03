@@ -1,275 +1,326 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Search, MapPin, Clock } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 import PageBanner from '../components/PageBanner';
 
 const CREAM = '#fefce8';
 const NAVY = '#0f172a';
 const GOLD = '#facc15';
 
-type Session = {
-  id: string;
-  title: string;
-  date: string; // YYYY-MM-DD
-  time: string; // "9:00 AM"
-  location: string;
-  type: string;
-  committee?: string;
-  status?: string;
-  agenda?: string[];
-  video_url?: string;
-};
+const EVENT_COLORS = ['#14b8a6', '#e11d48', '#ea580c', '#0f172a', '#059669', '#7c3aed', '#b45309'];
+const EVENT_ICONS = ['SB', 'EDU', 'PUB', 'SB', 'BUD', 'ENV', 'EVT'];
 
-const TYPE_COLOR: Record<string, string> = {
-  'Regular Session': '#facc15',
-  'Committee Hearing': '#14b8a6',
-  'Meeting': '#22c55e',
-  'Public Hearing': '#8b5cf6',
-  'Special Session': '#e11d48',
-};
+const EVENTS = [
+  { id: 's1', title: 'Regular Session No. 58', date: '2026-12-02', location: 'Session Hall', time: '9:00 AM' },
+  { id: 's2', title: 'Public Hearing: Annual Budget 2027', date: '2026-12-16', location: 'Session Hall', time: '9:00 AM' },
+  { id: 's3', title: 'Committee on Appropriations Hearing', date: '2026-12-09', location: 'Conference Room', time: '2:00 PM' },
+  { id: 's4', title: 'Youth Leadership Forum', date: '2026-12-12', location: 'Municipal Gym', time: '1:00 PM' },
+  { id: 's5', title: 'Public Hearing: Tourism Ordinance', date: '2026-12-18', location: 'Session Hall', time: '9:00 AM' },
+  { id: 's6', title: 'Committee on Environment Meeting', date: '2026-12-11', location: 'Conference Room', time: '10:00 AM' },
+  { id: 's7', title: 'Barangay Road Naming Consultation', date: '2026-12-15', location: 'Session Hall', time: '2:00 PM' },
+];
 
-// Admin nag-save og "2026-12-02T09:00:00" — kuhaa lang ang date part para dili ma-shift
-function parseDate(s: string) {
-  if (!s) return new Date();
-  const [y, m, d] = s.slice(0, 10).split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
+function newsIcon(title: string, category: string) {
+  const t = (title + ' ' + category).toLowerCase();
+  if (t.includes('tourism')) return 'TOUR';
+  if (t.includes('waste') || t.includes('solid')) return 'WASTE';
+  if (t.includes('road') || t.includes('barangay')) return 'ROAD';
+  if (t.includes('holiday') || t.includes('closed') || t.includes('office')) return 'OFFICE';
+  if (t.includes('budget')) return 'BUDGET';
+  if (t.includes('youth') || t.includes('leadership')) return 'YOUTH';
+  if (t.includes('hearing') || t.includes('public')) return 'HEARING';
+  if (t.includes('session')) return 'SB';
+  return 'NEWS';
 }
 
-function formatTimeFromISO(iso: string) {
-  // "2026-12-02T09:00:00" -> "9:00 AM"
-  const t = iso.slice(11, 16); // "09:00"
-  if (!t) return '';
-  const [h, m] = t.split(':').map(Number);
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const hh = h % 12 === 0 ? 12 : h % 12;
-  return `${hh}:${String(m).padStart(2, '0')} ${ampm}`;
+function newsBg(title: string, category: string) {
+  const t = (title + ' ' + category).toLowerCase();
+  if (t.includes('tourism')) return 'linear-gradient(135deg,#06b6d4,#0e7490)';
+  if (t.includes('waste') || t.includes('solid')) return 'linear-gradient(135deg,#22c55e,#15803d)';
+  if (t.includes('road') || t.includes('barangay')) return 'linear-gradient(135deg,#f59e0b,#b45309)';
+  if (t.includes('holiday') || t.includes('closed') || t.includes('office')) return 'linear-gradient(135deg,#1e293b,#0f172a)';
+  if (t.includes('budget')) return 'linear-gradient(135deg,#f97316,#c2410c)';
+  return 'linear-gradient(135deg,#1e3a8a,#0f172a)';
 }
 
-export default function SessionCalendar() {
-  const [sessions, setSessions] = useState<Session[]>([]);
+export default function News() {
+  const [news, setNews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewDate, setViewDate] = useState(() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); });
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-  });
-  const [showAgenda, setShowAgenda] = useState(true);
+  const [filter, setFilter] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [visible, setVisible] = useState(6);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const offsetRef = useRef(0);
+  const draggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartOffsetRef = useRef(0);
+  const lastTimeRef = useRef(0);
+  const SPEED = 45;
 
   useEffect(() => {
     (async () => {
       setLoading(true);
-      try {
-        // SAME SOURCE SA ADMIN: /api/sessions — dili Supabase
-        const res = await fetch('/api/sessions');
-        const data = await res.json();
-        const rows = Array.isArray(data) ? data : [];
-        const mapped: Session[] = rows.map((r: any) => {
-          const iso = r.session_date || '';
-          const rawDesc: string = r.description || r.agenda || '';
-          return {
-            id: String(r.id),
-            title: (r.title || '').trim() || r.type || 'Session',
-            date: iso.slice(0, 10),
-            time: formatTimeFromISO(iso),
-            location: r.location || 'Session Hall, Municipal Hall of Ubay',
-            type: r.type || 'Regular Session',
-            committee: r.committee || '',
-            status: r.status || 'Scheduled',
-            agenda: rawDesc ? rawDesc.split('\n').map((x: string) => x.trim()).filter(Boolean) : [],
-            video_url: r.video_url || '',
-          };
-        });
-        setSessions(mapped);
-      } catch { setSessions([]); }
+      const { data } = await supabase.from('news').select('*').eq('is_published', true).order('event_date', { ascending: false });
+      if (data) setNews(data);
       setLoading(false);
     })();
   }, []);
 
-  const selectedSessions = useMemo(() => sessions.filter(s => s.date === selectedDate), [sessions, selectedDate]);
-  const selected = selectedSessions[0];
-
-  const todayStr = useMemo(() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  useEffect(() => {
+    let raf = 0;
+    const tick = (t: number) => {
+      const el = trackRef.current;
+      if (el) {
+        const dt = lastTimeRef.current ? (t - lastTimeRef.current) / 1000 : 0;
+        lastTimeRef.current = t;
+        if (!draggingRef.current) {
+          offsetRef.current -= SPEED * dt;
+        }
+        const half = el.scrollWidth / 2;
+        if (half > 0) {
+          if (offsetRef.current <= -half) offsetRef.current += half;
+          if (offsetRef.current > 0) offsetRef.current -= half;
+        }
+        el.style.transform = `translateX(${offsetRef.current}px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, []);
 
-  const upcoming = useMemo(() => {
-    return [...sessions]
-      .filter(s => s.date >= todayStr && (s.status || '').toLowerCase() !== 'ended')
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [sessions, todayStr]);
+  // DESKTOP: hover ra. MOBILE: automatic bulge once naa sa center.
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        // Desktop - ayaw pag-auto bulge, tangtang tanan
+        if (window.innerWidth > 640) {
+          document.querySelectorAll('.v2-bulge-target').forEach((c: any) => c.classList.remove('v2-bulge-active'));
+          return;
+        }
+        // Mobile ra - pangitaa ang pinaka-duol sa center
+        const center = window.innerHeight / 2;
+        const cards = document.querySelectorAll('.v2-bulge-target');
+        let best: any = null;
+        let bestDist = Infinity;
+        cards.forEach((c: any) => {
+          const r = c.getBoundingClientRect();
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            const d = Math.abs((r.top + r.bottom) / 2 - center);
+            if (d < bestDist) { bestDist = d; best = c; }
+          }
+        });
+        cards.forEach((c: any) => c.classList.remove('v2-bulge-active'));
+        if (best && bestDist < 220) best.classList.add('v2-bulge-active');
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    onScroll();
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
+  }, []);
 
-  const cells = useMemo(() => {
-    const year = viewDate.getFullYear();
-    const month = viewDate.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const arr: (string | null)[] = [];
-    for (let i = 0; i < firstDay; i++) arr.push(null);
-    for (let d = 1; d <= daysInMonth; d++) arr.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
-    return arr;
-  }, [viewDate]);
-
-  const monthLabel = viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  const selectedLabel = parseDate(selectedDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-  const goMonth = (dir: number) => setViewDate(v => new Date(v.getFullYear(), v.getMonth() + dir, 1));
-  const goToday = () => {
-    const t = new Date();
-    setViewDate(new Date(t.getFullYear(), t.getMonth(), 1));
-    setSelectedDate(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+  const onPointerDown = (e: React.PointerEvent) => {
+    draggingRef.current = true;
+    dragStartXRef.current = e.clientX;
+    dragStartOffsetRef.current = offsetRef.current;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!draggingRef.current) return;
+    offsetRef.current = dragStartOffsetRef.current + (e.clientX - dragStartXRef.current);
+  };
+  const onPointerUp = () => {
+    draggingRef.current = false;
   };
 
-  const isPast = (s: Session) => (s.status || '').toLowerCase() === 'ended' || s.date < todayStr;
-  const isLive = (s: Session) => (s.status || '').toLowerCase() === 'live';
+  const filtered = useMemo(() => {
+    return news.filter((n: any) => {
+      const cat = (n.category || 'News').toLowerCase();
+      const catOk = filter === 'All' || cat === filter.toLowerCase();
+      const q = searchTerm.toLowerCase();
+      const searchOk = !q || (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q);
+      return catOk && searchOk;
+    });
+  }, [news, filter, searchTerm]);
+
+  const grouped = useMemo(() => {
+    const groups: { label: string; items: any[] }[] = [];
+    filtered.slice(0, visible).forEach((n: any) => {
+      const d = n.event_date ? new Date(n.event_date) : new Date(n.created_at);
+      const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const g = groups.find(x => x.label === label);
+      if (g) g.items.push(n); else groups.push({ label, items: [n] });
+    });
+    return groups;
+  }, [filtered, visible]);
+
+  const fmtDay = (n: any) => {
+    const d = n.event_date ? new Date(n.event_date) : new Date(n.created_at);
+    return { day: d.getDate(), mon: d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase() };
+  };
+
+  const fmtEvent = (e: any) => {
+    const d = new Date(e.date);
+    return {
+      day: d.getDate(),
+      mon: d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase(),
+      title: e.title,
+      loc: e.location,
+      time: e.time,
+    };
+  };
+
+  const loopEvents = [...EVENTS, ...EVENTS];
 
   return (
     <div style={{ background: CREAM, minHeight: '100vh' }}>
-      <PageBanner crumb="Session Calendar" title="Session Calendar" description="View the schedule of regular sessions, committee hearings, and public hearings of the Sangguniang Bayan of Ubay." />
+      <style>{`
+        .v2-bulge-target{transition:transform .35s ease, box-shadow .35s ease !important;}
+        /* Desktop hover ra - dili auto */
+        .news-card:hover{transform:scale(1.01) !important;}
+        /* Mobile ra mo-auto bulge - naa sulod sa 640px */
+        @media(max-width:640px){
+          .v2-bulge-active{transform:scale(1.03) translateY(-4px) !important;box-shadow:0 18px 35px rgba(0,0,0,.15) !important;border-color:#facc15 !important;z-index:2;}
+          .news-card{flex-direction:column !important;padding:0 !important;overflow:hidden !important;gap:0 !important;}
+          .news-card-body{padding:16px !important;width:100% !important;box-sizing:border-box !important;}
+          .news-thumb{width:100% !important;height:180px !important;border-radius:0 !important;order:-1 !important;}
+          .news-date{position:absolute !important;top:12px !important;left:12px !important;background:rgba(255,255,255,.95) !important;z-index:2 !important;min-width:0 !important;padding:8px 12px !important;display:flex !important;gap:6px !important;align-items:baseline !important;}
+          .news-date div{line-height:1 !important;}
+        }
+      `}</style>
+      <PageBanner
+        crumb="News & Events"
+        title="News & Events"
+        description="Stay updated on the latest announcements, activities, and public hearings of the Sangguniang Bayan of Ubay."
+      />
 
-      <div className="session-layout" style={{ maxWidth: 1170, margin: '0 auto', padding: '28px 24px 40px', display: 'grid', gridTemplateColumns: '1fr 360px', gap: 20, alignItems: 'start' }}>
-        <style>{`
-          @media (max-width: 900px) { .session-layout { grid-template-columns: 1fr !important; } }
-          .cal-dot{ display:none; }
-          @media (max-width: 640px) {
-            .session-layout{ padding:16px 12px 28px !important; gap:14px !important; }
-            .cal-cell{
-              min-height:52px !important;
-              height:52px !important;
-              padding:4px 2px 6px !important;
-              display:flex !important;
-              flex-direction:column !important;
-              align-items:center !important;
-              justify-content:flex-start !important;
-            }
-            .cal-cell-empty{ min-height:52px !important; height:52px !important; }
-            .cal-pill{ display:none !important; }
-            .cal-dot{
-              display:block !important;
-              width:6px !important;
-              height:6px !important;
-              border-radius:999px !important;
-              background:${GOLD} !important;
-              margin-top:3px !important;
-              flex-shrink:0 !important;
-            }
-            .cal-day-num{ width:24px !important; height:24px !important; font-size:12px !important; }
-            .cal-weekday{ padding:8px 2px !important; font-size:10px !important; }
-          }
-        `}</style>
+      <div style={{ maxWidth: 1170, margin: '0 auto', padding: '28px 24px 40px' }}>
 
-        {/* LEFT — CALENDAR */}
-        <div style={{ background: '#fff', borderRadius: 16, overflow: 'hidden', border: '1px solid #e7e5e4', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ background: NAVY, color: '#fff', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, margin: 0 }}>{monthLabel}</h2>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <button onClick={() => goMonth(-1)} style={{ width: 28, height: 28, borderRadius: 999, background: GOLD, color: NAVY, border: 'none', fontWeight: 900, cursor: 'pointer' }}>‹</button>
-              <button onClick={goToday} style={{ background: GOLD, color: NAVY, border: 'none', padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Today</button>
-              <button onClick={() => goMonth(1)} style={{ width: 28, height: 28, borderRadius: 999, background: GOLD, color: NAVY, border: 'none', fontWeight: 900, cursor: 'pointer' }}>›</button>
-            </div>
+        <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: '#a16207', margin: 0 }}>MARK YOUR CALENDAR</p>
+        <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 32, fontWeight: 700, color: NAVY, margin: '8px 0 20px' }}>Upcoming Events</h2>
+
+        <div
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onPointerLeave={onPointerUp}
+          style={{ overflow: 'hidden', paddingBottom: 8, cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }}>
+          <div ref={trackRef} style={{ display: 'flex', width: 'max-content', willChange: 'transform' }}>
+            {loopEvents.map((e: any, i: number) => {
+              const ev = fmtEvent(e);
+              const idx = i % EVENTS.length;
+              return (
+                <div key={e.id + '-' + i}
+                  onDragStart={x => x.preventDefault()}
+                  style={{ minWidth: 260, maxWidth: 260, marginRight: 16, background: '#fff', borderRadius: 14, overflow: 'hidden', border: '1px solid #e7e5e4', transition: 'transform .25s', cursor: 'grab', flexShrink: 0 }}
+                  onMouseEnter={x => (x.currentTarget.style.transform = 'scale(1.03) translateY(-4px)')}
+                  onMouseLeave={x => (x.currentTarget.style.transform = 'scale(1)')}>
+                  <div style={{ height: 140, background: EVENT_COLORS[idx % EVENT_COLORS.length], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 900, color: '#ffffff', letterSpacing: 2 }}>
+                    {EVENT_ICONS[idx % EVENT_ICONS.length]}
+                  </div>
+                  <div style={{ padding: 16 }}>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <div style={{ background: NAVY, color: '#fff', borderRadius: 10, padding: '8px 10px', textAlign: 'center', minWidth: 52, flexShrink: 0 }}>
+                        <div style={{ color: GOLD, fontWeight: 900, fontSize: 20, lineHeight: 1 }}>{ev.day}</div>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>{ev.mon}</div>
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 17, fontWeight: 700, color: NAVY, margin: 0, lineHeight: 1.3 }}>{ev.title}</h3>
+                        <p style={{ fontSize: 12, color: '#64748b', margin: '8px 0 0', display: 'flex', alignItems: 'center', gap: 4 }}><MapPin size={12} /> {ev.loc} &nbsp; <Clock size={12} /> {ev.time}</p>
+                      </div>
+                    </div>
+                    <p style={{ fontSize: 13, fontWeight: 700, color: NAVY, margin: '14px 0 0' }}>Details →</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        </div>
+        <p style={{ fontSize: 12, color: '#78716c', margin: '10px 0 36px' }}>Continuously scrolling — drag left or right, release to keep going.</p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid #f5f5f4', background: '#fafaf9' }}>
-            {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(d => (
-              <div key={d} className="cal-weekday" style={{ padding: '10px 8px', textAlign: 'center', fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#78716c' }}>{d}</div>
+        <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: '#a16207', margin: 0 }}>TIMELINE</p>
+        <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 32, fontWeight: 700, color: NAVY, margin: '8px 0 20px' }}>Latest News & Events</h2>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {['All', 'News', 'Events'].map(f => (
+              <button key={f} onClick={() => { setFilter(f); setVisible(6); }}
+                style={{ border: '1px solid #e7e5e4', background: filter === f ? NAVY : '#fff', color: filter === f ? '#fff' : NAVY, padding: '8px 16px', borderRadius: 999, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                {f}
+              </button>
             ))}
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 999, padding: '8px 16px', minWidth: 240 }}>
+            <Search size={15} color="#94a3b8" />
+            <input value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setVisible(6); }} placeholder="Search..." style={{ border: 'none', outline: 'none', fontSize: 14, flex: 1, background: 'transparent' }} />
+          </div>
+        </div>
 
-          {loading ? <p style={{ padding: 24, textAlign: 'center', color: '#78716c' }}>Loading sessions...</p> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
-              {cells.map((dateStr, i) => {
-                if (!dateStr) return <div key={'empty-' + i} className="cal-cell-empty" style={{ minHeight: 92, borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4' }} />;
-                const daySessions = sessions.filter(s => s.date === dateStr);
-                const dayNum = parseDate(dateStr).getDate();
-                const isSelected = dateStr === selectedDate;
+        {loading ? <p style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>Loading news...</p> : grouped.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 40, background: '#fff', borderRadius: 14, border: '1px solid #e7e5e4' }}>
+            <p style={{ fontWeight: 800, color: NAVY, margin: 0 }}>No events found.</p>
+            <p style={{ fontSize: 13, color: '#64748b' }}>Try adjusting your search or filter.</p>
+          </div>
+        ) : grouped.map(g => (
+          <div key={g.label}>
+            <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '10px 0 14px' }}>{g.label}</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 20 }}>
+              {g.items.map((n: any) => {
+                const d = fmtDay(n);
+                const isNotice = (n.category || '').toLowerCase().includes('notice');
+                const isOpen = expanded === String(n.id);
                 return (
-                  <button key={dateStr} onClick={() => setSelectedDate(dateStr)} className="cal-cell" style={{ minHeight: 92, padding: '8px 6px', textAlign: 'left', background: isSelected ? '#fef9c3' : '#fff', border: 'none', borderBottom: '1px solid #f5f5f4', borderRight: '1px solid #f5f5f4', cursor: 'pointer', verticalAlign: 'top' }}>
-                    <div style={{ display: 'flex', justifyContent: 'center' }}>
-                      <span className="cal-day-num" style={{ width: 26, height: 26, borderRadius: 999, background: isSelected ? NAVY : 'transparent', color: isSelected ? '#fff' : NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800 }}>{dayNum}</span>
+                  <div key={n.id} className="news-card v2-bulge-target" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 18, display: 'flex', gap: 16, alignItems: 'flex-start', transition: 'transform .25s', position: 'relative' }}
+                    onMouseEnter={x => (x.currentTarget.style.transform = 'scale(1.01)')}
+                    onMouseLeave={x => (x.currentTarget.style.transform = 'scale(1)')}>
+                    <div className="news-date" style={{ background: CREAM, borderRadius: 10, padding: '10px 12px', textAlign: 'center', minWidth: 56, flexShrink: 0 }}>
+                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 24, fontWeight: 800, color: NAVY, lineHeight: 1 }}>{d.day}</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: '#78716c' }}>{d.mon}</div>
                     </div>
-                    <div className="cal-pill" style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {daySessions.slice(0, 2).map(s => (
-                        <span key={s.id} style={{ background: TYPE_COLOR[s.type] || NAVY, color: s.type === 'Regular Session' ? NAVY : '#fff', fontSize: 10, fontWeight: 700, padding: '3px 6px', borderRadius: 999, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', textAlign: 'center' }}>
-                          {s.type === 'Regular Session' ? (s.title || 'Regular Session') : s.type}
-                        </span>
-                      ))}
+                    <div className="news-card-body" style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, color: isNotice ? NAVY : '#fff', background: isNotice ? GOLD : NAVY, padding: '4px 10px', borderRadius: 999 }}>{isNotice ? 'Notice' : 'News'}</span>
+                      <h4 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '8px 0 4px', lineHeight: 1.3 }}>{n.title}</h4>
+                      <p style={{ fontSize: 14, color: '#57534e', margin: 0, lineHeight: 1.5 }}>
+                        {isOpen ? (n.content || '') : ((n.content || '').slice(0, 140) + ((n.content || '').length > 140 ? '...' : ''))}
+                      </p>
+                      <button onClick={() => setExpanded(isOpen ? null : String(n.id))} style={{ border: 'none', background: 'none', fontSize: 13, fontWeight: 700, color: NAVY, cursor: 'pointer', padding: 0, marginTop: 10 }}>
+                        {isOpen ? 'Read less ▴' : 'Read more ▾'}
+                      </button>
                     </div>
-                    {daySessions.length > 0 && <span className="cal-dot" />}
-                  </button>
+                    {n.image_url ? (
+                      <img src={n.image_url} alt="" className="news-thumb" style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 12, flexShrink: 0 }} />
+                    ) : (
+                      <div className="news-thumb" style={{ width: 110, height: 110, borderRadius: 12, flexShrink: 0, background: newsBg(n.title, n.category), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900, color: '#ffffff', letterSpacing: 1, textAlign: 'center', padding: 8 }}>
+                        {newsIcon(n.title, n.category)}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
-          )}
-
-          <div style={{ padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-            {Object.entries(TYPE_COLOR).map(([label, color]) => (
-              <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#57534e' }}>
-                <span style={{ width: 10, height: 10, borderRadius: 2, background: color, display: 'inline-block' }} /> {label}
-              </span>
-            ))}
           </div>
+        ))}
+
+        {filtered.length > visible && (
+          <div style={{ textAlign: 'center', margin: '10px 0 30px' }}>
+            <button onClick={() => setVisible(v => v + 6)} style={{ background: '#fff', border: '1px solid ' + NAVY, color: NAVY, padding: '10px 22px', borderRadius: 999, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Load more</button>
+          </div>
+        )}
+
+        <div style={{ background: NAVY, borderRadius: 16, padding: '28px 30px', display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+          <div>
+            <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 24, fontWeight: 700, color: '#fff', margin: 0 }}>Need a document or have a concern?</h3>
+            <p style={{ color: '#cbd5e1', fontSize: 14, margin: '6px 0 0' }}>Send a request to the Secretary to the Sanggunian.</p>
+          </div>
+          <a href="/contact" style={{ background: GOLD, color: NAVY, padding: '12px 22px', borderRadius: 999, fontSize: 14, fontWeight: 800, textDecoration: 'none' }}>Contact Us</a>
         </div>
 
-        {/* RIGHT — SELECTED DAY + UPCOMING */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #e7e5e4', padding: 20 }}>
-            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: '#78716c', margin: 0 }}>Selected Day</p>
-            <p style={{ fontSize: 13, color: '#57534e', margin: '4px 0 16px' }}>{selectedLabel}</p>
-            {selected ? (
-              <div style={{ borderTop: '1px solid #f5f5f4', paddingTop: 14 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, background: '#f5f5f4', padding: '4px 10px', borderRadius: 999 }}>{selected.type}</span>
-                  {isLive(selected) && <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: '#e11d48', padding: '4px 10px', borderRadius: 999 }}>● LIVE</span>}
-                  {isPast(selected) && <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: NAVY, padding: '4px 10px', borderRadius: 999 }}>Ended</span>}
-                  {selected.committee && selected.committee !== '— Walay Committee / Regular Session —' && <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, background: GOLD, padding: '4px 10px', borderRadius: 999 }}>{selected.committee}</span>}
-                </div>
-                <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '10px 0 6px' }}>{selected.title}</h3>
-                <p style={{ fontSize: 13, color: '#57534e', margin: '0 0 12px' }}>🕐 {selected.time}</p>
-                <p style={{ fontSize: 13, color: '#57534e', margin: '0 0 12px', display: 'flex', alignItems: 'flex-start', gap: 4 }}>📍 <span>{selected.location}</span></p>
-                {showAgenda && selected.agenda && selected.agenda.length > 0 && (
-                  <ul style={{ margin: '0 0 14px', paddingLeft: 18, fontSize: 13, color: '#44403c', lineHeight: 1.6 }}>
-                    {selected.agenda.map((a, idx) => <li key={idx}>{a}</li>)}
-                  </ul>
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <button onClick={() => setShowAgenda(v => !v)} style={{ background: NAVY, color: '#fff', border: 'none', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>{showAgenda ? 'Hide Agenda' : 'Show Agenda'}</button>
-                  {selected.video_url ? (
-                    <a href={selected.video_url} target="_blank" rel="noreferrer" style={{ background: '#e11d48', color: '#fff', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, textAlign: 'center', textDecoration: 'none', display: 'block' }}>▶ Watch Session</a>
-                  ) : (
-                    <button onClick={() => alert('Added to calendar: ' + selected.title)} style={{ background: '#fff', color: NAVY, border: '1px solid #e7e5e4', padding: '10px', borderRadius: 999, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>Add to Calendar</button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p style={{ fontSize: 13, color: '#78716c', borderTop: '1px solid #f5f5f4', paddingTop: 14 }}>No session on this day.</p>
-            )}
-          </div>
-
-          <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #e7e5e4', padding: 20 }}>
-            <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: NAVY, margin: '0 0 14px' }}>Upcoming Sessions</h3>
-            {upcoming.length === 0 ? <p style={{ fontSize: 13, color: '#78716c' }}>No upcoming sessions.</p> : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {upcoming.map(s => {
-                  const d = parseDate(s.date);
-                  return (
-                    <button key={s.id} onClick={() => { setSelectedDate(s.date); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1)); }} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', textAlign: 'left', background: '#fff', border: '1px solid #f5f5f4', borderRadius: 12, padding: 12, cursor: 'pointer', width: '100%', transition: 'transform 200ms cubic-bezier(0.22,1,0.36,1), box-shadow 200ms cubic-bezier(0.22,1,0.36,1)' }}
-                      onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)'; e.currentTarget.style.boxShadow = '0 12px 24px rgba(0,0,0,0.10)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = 'none'; }}>
-                      <div style={{ background: NAVY, color: '#fff', borderRadius: 10, padding: '8px 10px', textAlign: 'center', minWidth: 52, flexShrink: 0 }}>
-                        <div style={{ color: GOLD, fontWeight: 900, fontSize: 18, lineHeight: 1 }}>{d.getDate()}</div>
-                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>{d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</div>
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <p style={{ fontSize: 13, fontWeight: 800, color: NAVY, margin: 0, lineHeight: 1.4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{s.title}</p>
-                        <p style={{ fontSize: 12, color: '#78716c', margin: '4px 0 0', lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word' }}>{s.time} - {s.location}</p>
-                        {s.committee && s.committee !== '— Walay Committee / Regular Session —' && <p style={{ fontSize: 11, fontWeight: 700, color: NAVY, margin: '4px 0 0' }}>{s.committee}</p>}
-                        {isLive(s) && <p style={{ fontSize: 11, fontWeight: 800, color: '#e11d48', margin: '4px 0 0' }}>● LIVE NOW</p>}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );
