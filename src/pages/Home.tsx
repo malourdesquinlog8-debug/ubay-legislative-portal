@@ -137,7 +137,8 @@ export default function Home() {
         .v2-glance{transition:transform .25s ease, box-shadow .25s ease;cursor:pointer}
         .v2-glance:hover{transform:scale(1.06) translateY(-6px);box-shadow:0 18px 35px rgba(0,0,0,.16);border-color:#facc15}
         .v2-member-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.04)}
-        .v2-member-avatar{width:120px;height:120px;border-radius:999px;background:#0f172a;color:#facc15;border:3px solid #facc15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin:0 auto;overflow:hidden}
+        .v2-member-avatar{width:120px;height:120px;border-radius:999px;background:#fff;color:#0f172a;border:3px solid #facc15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin:0 auto;overflow:hidden}
+        .v2-member-avatar img{width:100% !important;height:100% !important;object-fit:contain !important;background:#fff !important;border-radius:999px !important;}
         .v2-committee{background:#0f172a;color:#facc15;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;display:inline-block}
         .v2-yellow{background:#facc15;border-radius:14px;padding:28px;display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
         .v2-yellow-bulge{transition:transform .25s ease, box-shadow .25s ease;cursor:pointer}
@@ -154,14 +155,17 @@ export default function Home() {
         .v2-text-link:hover{transform:translateX(4px) scale(1.05);color:#0f172a !important;text-decoration:underline}
         .v2-members-section{position:relative;z-index:1;clear:both;margin-top:48px}
         @media(max-width:768px){.v2-hero h2{font-size:36px}.v2-hero-inner{padding:44px 0 90px}.v2-legis-row{flex-direction:column}}
-        /* ===== HOME MOBILE FIX - same pattern as Members.tsx ===== */
+        /* ===== HOME MOBILE FIX ===== */
         @media(max-width:900px){
           .home-grid{grid-template-columns:1fr 1fr !important;}
           .home-grid-news{grid-template-columns:1fr !important;}
+          .home-grid-stats{grid-template-columns:1fr 1fr !important;gap:10px !important;}
+          .home-grid-stats .v2-card{padding:14px 8px !important;}
         }
         @media(max-width:520px){
           .home-grid{grid-template-columns:1fr !important;}
-          .home-grid img{height:200px !important;object-fit:cover !important;}
+          .home-grid-stats{grid-template-columns:1fr 1fr !important;}
+          .home-grid-news img{height:200px !important;object-fit:cover !important;}
           .home-grid h3,.home-grid p{display:-webkit-box !important;-webkit-line-clamp:3 !important;-webkit-box-orient:vertical !important;overflow:hidden !important;}
         }
       `}</style>
@@ -234,7 +238,7 @@ export default function Home() {
               return (
                 <div key={m.id} className="v2-member-card v2-glance" style={{ textAlign: 'center' }}>
                   <div className="v2-member-avatar">
-                    {photo ? <img src={photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 999 }} /> : initials(m.name)}
+                    {photo ? <img src={photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff', borderRadius: 999 }} /> : initials(m.name)}
                   </div>
                   <h3 style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 15, fontWeight: 700, marginTop: 14, lineHeight: 1.3, color: '#0f172a' }}>{m.name}</h3>
                   <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>{subtitle}</p>
@@ -249,7 +253,7 @@ export default function Home() {
           <p style={{ color: '#a16207', fontWeight: 800, fontSize: 12, letterSpacing: '.25em' }}>AT A GLANCE</p>
           <h2 style={{ fontFamily: 'Georgia,serif', fontSize: 36, fontWeight: 800, marginTop: 10, color: '#0f172a' }}>Work of the Sanggunian, in numbers</h2>
         </div>
-        <div className="home-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 24 }}>
+        <div className="home-grid home-grid-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginTop: 24 }}>
           <div className="v2-card v2-glance" style={{ textAlign: 'center', padding: '24px 16px' }}>
             <p style={{ fontSize: 22 }}>📄</p>
             <AnimatedNumber value={ordinanceCount} />
